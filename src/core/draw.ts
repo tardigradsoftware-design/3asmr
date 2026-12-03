@@ -20,15 +20,27 @@ function styleColors(style: MachineStyle, accent: string) {
   return { a: st.a, b: st.b, edge: style === 'neon' ? accent : st.edge };
 }
 
+export type RamFace = 'left' | 'right' | 'top' | 'bottom';
+
 export function drawRam(
   ctx: CanvasRenderingContext2D,
   x: number, y: number, w: number, h: number, angle: number,
   style: MachineStyle, accent: string, glow: boolean,
+  face?: RamFace,
 ): void {
   const { a, b, edge } = styleColors(style, accent);
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(angle);
+  // Drop shadow for depth.
+  ctx.save();
+  ctx.shadowColor = 'rgba(0,0,0,0.55)';
+  ctx.shadowBlur = 22;
+  ctx.shadowOffsetY = 8;
+  roundRectPath(ctx, -w / 2, -h / 2, w, h, 14);
+  ctx.fillStyle = b;
+  ctx.fill();
+  ctx.restore();
   const g = ctx.createLinearGradient(-w / 2, 0, w / 2, 0);
   g.addColorStop(0, b);
   g.addColorStop(0.45, a);
@@ -46,14 +58,50 @@ export function drawRam(
   ctx.globalAlpha = 0.85;
   ctx.stroke();
   ctx.globalAlpha = 1;
-  // Face highlight strips
-  ctx.fillStyle = edge;
-  ctx.globalAlpha = 0.5;
-  roundRectPath(ctx, -w / 2 + 5, -h / 2 + 10, 6, h - 20, 3);
-  ctx.fill();
-  roundRectPath(ctx, w / 2 - 11, -h / 2 + 10, 6, h - 20, 3);
-  ctx.fill();
-  ctx.globalAlpha = 1;
+  // Crushing face: hazard stripes + bright wear edge, so the working
+  // direction of every ram is unmistakable.
+  if (face) {
+    const band = 16;
+    let fx = -w / 2, fy = -h / 2, fw = band, fh = h;
+    if (face === 'right') { fx = w / 2 - band; }
+    else if (face === 'top') { fx = -w / 2; fy = -h / 2; fw = w; fh = band; }
+    else if (face === 'bottom') { fx = -w / 2; fy = h / 2 - band; fw = w; fh = band; }
+    ctx.save();
+    roundRectPath(ctx, fx, fy, fw, fh, 6);
+    ctx.clip();
+    ctx.fillStyle = 'rgba(0,0,0,0.42)';
+    ctx.fillRect(fx, fy, fw, fh);
+    ctx.strokeStyle = accent;
+    ctx.globalAlpha = 0.85;
+    ctx.lineWidth = 6;
+    const span = Math.max(fw, fh);
+    for (let d = -span; d < span * 2; d += 22) {
+      ctx.beginPath();
+      if (fw < fh) { ctx.moveTo(fx - 4, fy + d); ctx.lineTo(fx + fw + 4, fy + d + fw + 8); }
+      else { ctx.moveTo(fx + d, fy - 4); ctx.lineTo(fx + d + fh + 8, fy + fh + 4); }
+      ctx.stroke();
+    }
+    ctx.restore();
+    // Bright wear edge on the very face.
+    ctx.strokeStyle = '#ffffff';
+    ctx.globalAlpha = 0.55;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    if (face === 'left') { ctx.moveTo(-w / 2 + 2, -h / 2 + 8); ctx.lineTo(-w / 2 + 2, h / 2 - 8); }
+    else if (face === 'right') { ctx.moveTo(w / 2 - 2, -h / 2 + 8); ctx.lineTo(w / 2 - 2, h / 2 - 8); }
+    else if (face === 'top') { ctx.moveTo(-w / 2 + 8, -h / 2 + 2); ctx.lineTo(w / 2 - 8, -h / 2 + 2); }
+    else { ctx.moveTo(-w / 2 + 8, h / 2 - 2); ctx.lineTo(w / 2 - 8, h / 2 - 2); }
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  } else {
+    ctx.fillStyle = edge;
+    ctx.globalAlpha = 0.5;
+    roundRectPath(ctx, -w / 2 + 5, -h / 2 + 10, 6, h - 20, 3);
+    ctx.fill();
+    roundRectPath(ctx, w / 2 - 11, -h / 2 + 10, 6, h - 20, 3);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+  }
   // Bolts
   ctx.fillStyle = 'rgba(0,0,0,0.35)';
   const bx = w / 2 - 22;
@@ -64,6 +112,67 @@ export function drawRam(
       ctx.fill();
     }
   }
+  ctx.restore();
+}
+
+/** Hydraulic piston: cylinder housing at the anchor + chrome rod to the ram. */
+export function drawPiston(
+  ctx: CanvasRenderingContext2D,
+  ax: number, ay: number, bx: number, by: number, thick: number,
+): void {
+  const angle = Math.atan2(by - ay, bx - ax);
+  const len = Math.hypot(bx - ax, by - ay);
+  ctx.save();
+  ctx.translate(ax, ay);
+  ctx.rotate(angle);
+  const houseLen = Math.min(130, len * 0.42);
+  const houseW = thick * 2.5;
+  // Rod (chrome)
+  const rg = ctx.createLinearGradient(0, -thick / 2, 0, thick / 2);
+  rg.addColorStop(0, '#6a7488');
+  rg.addColorStop(0.35, '#e8edf5');
+  rg.addColorStop(0.65, '#9aa4b8');
+  rg.addColorStop(1, '#4a5468');
+  ctx.fillStyle = rg;
+  ctx.fillRect(houseLen - 14, -thick / 2, len - houseLen + 14, thick);
+  // Cylinder housing
+  const hg = ctx.createLinearGradient(0, -houseW / 2, 0, houseW / 2);
+  hg.addColorStop(0, '#2a3040');
+  hg.addColorStop(0.4, '#4a5468');
+  hg.addColorStop(1, '#1c212c');
+  ctx.save();
+  ctx.shadowColor = 'rgba(0,0,0,0.5)';
+  ctx.shadowBlur = 16;
+  ctx.shadowOffsetY = 6;
+  roundRectPath(ctx, -26, -houseW / 2, houseLen + 26, houseW, 12);
+  ctx.fillStyle = hg;
+  ctx.fill();
+  ctx.restore();
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = 'rgba(255,255,255,0.14)';
+  roundRectPath(ctx, -26, -houseW / 2, houseLen + 26, houseW, 12);
+  ctx.stroke();
+  // Gland ring where the rod exits
+  ctx.fillStyle = '#141821';
+  roundRectPath(ctx, houseLen - 10, -houseW / 2 - 4, 16, houseW + 8, 5);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.2)';
+  ctx.lineWidth = 2;
+  roundRectPath(ctx, houseLen - 10, -houseW / 2 - 4, 16, houseW + 8, 5);
+  ctx.stroke();
+  // Housing bolts
+  ctx.fillStyle = 'rgba(0,0,0,0.4)';
+  for (const sx of [-8, houseLen * 0.5]) {
+    for (const sy of [-houseW / 2 + 10, houseW / 2 - 10]) {
+      ctx.beginPath();
+      ctx.arc(sx, sy, 5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  // Clevis at the ram
+  ctx.fillStyle = '#2a3040';
+  roundRectPath(ctx, len - 12, -thick * 0.9, 20, thick * 1.8, 6);
+  ctx.fill();
   ctx.restore();
 }
 

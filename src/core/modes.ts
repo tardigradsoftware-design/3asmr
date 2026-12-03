@@ -2,9 +2,10 @@ import Matter from 'matter-js';
 import { CX, CY, type ModeDef, type ModeInstance, type ModeId, type Ball, type ArenaShape } from './types';
 import type { Sim } from './sim';
 import { rngRange } from './rng';
-import { circleRectHit, circleCapsuleHit, circleCircleHit, closestOnSeg, clipPolyRect, polyCentroid, type Seg } from './geometry';
+import { circleCircleHit, closestOnSeg, clipPolyRect, polyCentroid, type Seg } from './geometry';
 import { PALETTES } from './settings';
-import { drawRam, drawRod, drawHook, drawHub, drawGear, roundRectPath } from './draw';
+import { drawRam, drawPiston, drawHook, drawHub, drawGear, roundRectPath } from './draw';
+import { KRect, KChain, KGear, staticWall, staticPeg } from './machine';
 
 const TAU = Math.PI * 2;
 const easeInCubic = (t: number) => t * t * t;
@@ -29,17 +30,23 @@ const cpress: ModeDef = {
   defaults: { gravity: 0, arenaShape: 'circle', ballSpeed: 620, maxBalls: 380, children: 2, duration: 25 },
   hide: ['gravity'],
   create(sim: Sim): ModeInstance {
-    sim.spawnInitial(14);
+    sim.spawnInitial(26);
     const R = sim.arena.R;
-    const ramW = 132, ramH = R * 1.62;
-    const gapOpen = R * 2.1, gapClosed = 64;
+    const ramW = 132, ramH = R * 1.88;
+    // Closed gap must be smaller than a ball so rams genuinely squeeze.
+    const gapOpen = R * 2.1, gapClosed = 16;
+    const world = sim.engine.world;
+    const left = new KRect(world, CX - gapOpen / 2 - ramW / 2, CY, ramW, ramH);
+    const right = new KRect(world, CX + gapOpen / 2 + ramW / 2, CY, ramW, ramH);
     let prevP = 0;
-    const state = { lx: 0, rx: 0 };
+    const state = { lx: left.x, rx: right.x };
     const place = () => {
       const { close, p } = pressCycle(sim.machineT, sim.settings.machineSpeed);
       const gap = lerp(gapOpen, gapClosed, close);
       state.lx = CX - gap / 2 - ramW / 2;
       state.rx = CX + gap / 2 + ramW / 2;
+      left.place(state.lx, CY);
+      right.place(state.rx, CY);
       if (prevP < 0.3 && p >= 0.3) {
         sim.emit('machine', CX, CY, 0.85);
         if (sim.settings.shake) sim.shake = Math.max(sim.shake, 0.32);
@@ -49,18 +56,19 @@ const cpress: ModeDef = {
     place();
     return {
       move: place,
+      // Crush only when a ball is genuinely squeezed into the plate
+      // (pinned against the wall / the other plate / the pile).
       hit: (b) => {
-        const { x, y } = b.body.position;
-        return circleRectHit(x, y, b.r, state.lx, CY, ramW, ramH, 0)
-          || circleRectHit(x, y, b.r, state.rx, CY, ramW, ramH, 0);
+        const thr = Math.max(2.5, b.r * 0.34);
+        return left.depth(b) > thr || right.depth(b) > thr;
       },
       draw(ctx, layer) {
         if (layer !== 'over') return;
         const s = sim.settings;
-        drawRod(ctx, CX - R - 240, CY, state.lx - ramW / 2 + 10, CY, 30);
-        drawRod(ctx, CX + R + 240, CY, state.rx + ramW / 2 - 10, CY, 30);
-        drawRam(ctx, state.lx, CY, ramW, ramH, 0, s.machineStyle, s.accent, s.glow);
-        drawRam(ctx, state.rx, CY, ramW, ramH, 0, s.machineStyle, s.accent, s.glow);
+        drawPiston(ctx, CX - R - 250, CY, state.lx - ramW / 2 + 8, CY, 30);
+        drawPiston(ctx, CX + R + 250, CY, state.rx + ramW / 2 - 8, CY, 30);
+        drawRam(ctx, state.lx, CY, ramW, ramH, 0, s.machineStyle, s.accent, s.glow, 'right');
+        drawRam(ctx, state.rx, CY, ramW, ramH, 0, s.machineStyle, s.accent, s.glow, 'left');
       },
     };
   },
@@ -73,16 +81,18 @@ const bigpress: ModeDef = {
   defaults: { gravity: 0, arenaShape: 'circle', ballSpeed: 600, maxBalls: 380, children: 2, duration: 25 },
   hide: ['gravity'],
   create(sim: Sim): ModeInstance {
-    sim.spawnInitial(14);
+    sim.spawnInitial(24);
     const R = sim.arena.R;
     const ramW = sim.arena.innerR * 1.78, ramH = 150;
     const yOpen = CY - R - ramH / 2 - 40;
     const yClosed = CY + R * 0.7;
+    const ram = new KRect(sim.engine.world, CX, yOpen, ramW, ramH);
     let prevP = 0;
     const state = { y: yOpen };
     const place = () => {
       const { close, p } = pressCycle(sim.machineT, sim.settings.machineSpeed);
       state.y = lerp(yOpen, yClosed, close);
+      ram.place(CX, state.y);
       if (prevP < 0.3 && p >= 0.3) {
         sim.emit('machine', CX, CY, 0.9);
         if (sim.settings.shake) sim.shake = Math.max(sim.shake, 0.4);
@@ -92,12 +102,12 @@ const bigpress: ModeDef = {
     place();
     return {
       move: place,
-      hit: (b) => circleRectHit(b.body.position.x, b.body.position.y, b.r, CX, state.y, ramW, ramH, 0),
+      hit: (b) => ram.depth(b) > Math.max(2.5, b.r * 0.34),
       draw(ctx, layer) {
         if (layer !== 'over') return;
         const s = sim.settings;
-        drawRod(ctx, CX, CY - R - 260, CX, state.y - ramH / 2 + 8, 34);
-        drawRam(ctx, CX, state.y, ramW, ramH, 0, s.machineStyle, s.accent, s.glow);
+        drawPiston(ctx, CX, CY - R - 270, CX, state.y - ramH / 2 + 8, 34);
+        drawRam(ctx, CX, state.y, ramW, ramH, 0, s.machineStyle, s.accent, s.glow, 'bottom');
       },
     };
   },
@@ -110,15 +120,27 @@ const quad: ModeDef = {
   defaults: { gravity: 0, arenaShape: 'square', ballSpeed: 640, maxBalls: 380, children: 2, duration: 25 },
   hide: ['gravity'],
   create(sim: Sim): ModeInstance {
-    sim.spawnInitial(14);
+    sim.spawnInitial(24);
     const R = sim.arena.R;
     const pw = R * 0.98, ph = 106;
     const offOpen = R * 1.44, offClosed = 86;
+    const world = sim.engine.world;
+    // Each plate: outward normal (rod direction) + crushing face (inward).
+    const plates = [
+      { k: new KRect(world, CX, CY - offOpen, pw, ph, 0), ox: 0, oy: -1, face: 'bottom' as const, a: 0 },
+      { k: new KRect(world, CX, CY + offOpen, pw, ph, 0), ox: 0, oy: 1, face: 'top' as const, a: 0 },
+      // Side plates are rotated 90°, so their inward face is local top/bottom.
+      { k: new KRect(world, CX - offOpen, CY, pw, ph, Math.PI / 2), ox: -1, oy: 0, face: 'top' as const, a: Math.PI / 2 },
+      { k: new KRect(world, CX + offOpen, CY, pw, ph, Math.PI / 2), ox: 1, oy: 0, face: 'bottom' as const, a: Math.PI / 2 },
+    ];
     let prevP = 0;
     const state = { off: offOpen };
     const place = () => {
       const { close, p } = pressCycle(sim.machineT, sim.settings.machineSpeed);
       state.off = lerp(offOpen, offClosed, close);
+      for (const pl of plates) {
+        pl.k.place(CX + pl.ox * state.off, CY + pl.oy * state.off);
+      }
       if (prevP < 0.3 && p >= 0.3) {
         sim.emit('machine', CX, CY, 0.9);
         if (sim.settings.shake) sim.shake = Math.max(sim.shake, 0.38);
@@ -126,22 +148,20 @@ const quad: ModeDef = {
       prevP = p;
     };
     place();
-    const rects = () => [
-      { x: CX, y: CY - state.off, a: 0 },
-      { x: CX, y: CY + state.off, a: 0 },
-      { x: CX - state.off, y: CY, a: Math.PI / 2 },
-      { x: CX + state.off, y: CY, a: Math.PI / 2 },
-    ];
     return {
       move: place,
-      hit: (b) => rects().some((r) => circleRectHit(b.body.position.x, b.body.position.y, b.r, r.x, r.y, pw, ph, r.a)),
+      hit: (b) => {
+        const thr = Math.max(2.5, b.r * 0.34);
+        return plates.some((pl) => pl.k.depth(b) > thr);
+      },
       draw(ctx, layer) {
         if (layer !== 'over') return;
         const s = sim.settings;
-        for (const r of rects()) {
-          const dx = Math.cos(r.a + Math.PI / 2), dy = Math.sin(r.a + Math.PI / 2);
-          drawRod(ctx, r.x + dx * 320, r.y + dy * 320, r.x, r.y, 26);
-          drawRam(ctx, r.x, r.y, pw, ph, r.a, s.machineStyle, s.accent, s.glow);
+        for (const pl of plates) {
+          const px = pl.k.x, py = pl.k.y;
+          // Rod always extends OUTWARD, away from the arena centre.
+          drawPiston(ctx, px + pl.ox * 330, py + pl.oy * 330, px + pl.ox * (ph / 2 - 6), py + pl.oy * (ph / 2 - 6), 26);
+          drawRam(ctx, px, py, pw, ph, pl.a, s.machineStyle, s.accent, s.glow, pl.face);
         }
       },
     };
@@ -155,7 +175,7 @@ const hooks: ModeDef = {
   defaults: { gravity: 0, arenaShape: 'circle', ballSpeed: 560, maxBalls: 360, children: 2, duration: 25 },
   hide: ['gravity'],
   create(sim: Sim): ModeInstance {
-    sim.spawnInitial(13);
+    sim.spawnInitial(20);
     const R = sim.arena.R;
     const local: { x: number; y: number }[] = [];
     for (let k = 0; k <= 11; k++) {
@@ -165,17 +185,23 @@ const hooks: ModeDef = {
       local.push({ x: rad * Math.cos(ang), y: rad * Math.sin(ang) });
     }
     const thick = 36;
+    const hub = { x: CX, y: CY };
+    const h1 = new KChain(sim.engine.world, hub, local, thick);
+    const h2 = new KChain(sim.engine.world, hub, local, thick);
     let lastWhoosh = 0;
-    const world = (theta: number) => local.map((p) => ({
-      x: CX + p.x * Math.cos(theta) - p.y * Math.sin(theta),
-      y: CY + p.x * Math.sin(theta) + p.y * Math.cos(theta),
-    }));
     const angles = () => {
       const w = sim.machineT * 1.5 * sim.settings.machineSpeed;
       return [w, -w + Math.PI];
     };
+    const world = (theta: number) => local.map((p) => ({
+      x: CX + p.x * Math.cos(theta) - p.y * Math.sin(theta),
+      y: CY + p.x * Math.sin(theta) + p.y * Math.cos(theta),
+    }));
     return {
       move() {
+        const [a1, a2] = angles();
+        h1.place(a1);
+        h2.place(a2);
         const w = sim.machineT * 1.5 * sim.settings.machineSpeed;
         if (Math.floor(w / Math.PI) !== lastWhoosh) {
           lastWhoosh = Math.floor(w / Math.PI);
@@ -183,18 +209,15 @@ const hooks: ModeDef = {
         }
       },
       hit(b) {
-        for (const th of angles()) {
-          const pts = world(th);
-          for (let i = 0; i < pts.length - 1; i++) {
-            if (circleCapsuleHit(b.body.position.x, b.body.position.y, b.r, pts[i].x, pts[i].y, pts[i + 1].x, pts[i + 1].y, thick)) return true;
-          }
-        }
-        return false;
+        const thr = Math.max(2.5, b.r * 0.34);
+        return h1.depth(b) > thr || h2.depth(b) > thr;
       },
       draw(ctx, layer) {
         if (layer !== 'over') return;
         const s = sim.settings;
-        for (const th of angles()) drawHook(ctx, world(th), thick, s.machineStyle, s.accent, s.glow);
+        const [a1, a2] = angles();
+        drawHook(ctx, world(a1), thick, s.machineStyle, s.accent, s.glow);
+        drawHook(ctx, world(a2), thick, s.machineStyle, s.accent, s.glow);
         drawHub(ctx, CX, CY, 34, s.machineStyle, s.accent);
       },
     };
@@ -208,40 +231,45 @@ const shredder: ModeDef = {
   defaults: { gravity: 0.9, arenaShape: 'square', ballSpeed: 430, maxBalls: 340, children: 2, duration: 25, machineStyle: 'carbon' },
   hide: ['gravity', 'arenaShape'],
   fixedShape: 'square' as ArenaShape,
+  ballPhysics: { restitution: 0.3, friction: 0.22, frictionAir: 0.004 },
   create(sim: Sim): ModeInstance {
-    sim.spawnInitial(12, 'top');
+    sim.spawnInitial(16, 'top');
     const R = sim.arena.R;
     const gr = 168;
     const gx = 118;
     const gy = CY + R * 0.4;
+    const world = sim.engine.world;
     const funnel: Seg[] = [
       { ax: CX - R * 0.92, ay: CY - R * 0.05, bx: CX - gx - gr * 0.55, by: gy - gr * 0.5, nx: 0, ny: -1 },
       { ax: CX + R * 0.92, ay: CY - R * 0.05, bx: CX + gx + gr * 0.55, by: gy - gr * 0.5, nx: 0, ny: -1 },
     ];
+    for (const f of funnel) staticWall(world, f.ax, f.ay, f.bx, f.by, 22);
+    // Physics circles are smaller than the drawn teeth so balls sink into
+    // the tooth zone and get grabbed at the counter-rotating nip.
+    const g1 = new KGear(world, CX - gx, gy, gr * 0.62);
+    const g2 = new KGear(world, CX + gx, gy, gr * 0.62);
     let lastFeed = 0, lastGrind = 0;
     return {
       move() {
-        if (sim.t - lastGrind > 0.62) {
+        const rot = sim.machineT * 3.2 * sim.settings.machineSpeed;
+        g1.place(rot);
+        g2.place(-rot + 0.28);
+        if (sim.t - lastGrind > 0.5) {
           lastGrind = sim.t;
           sim.emit('machine', CX, gy, 0.35);
         }
       },
-      constrain(b) {
-        for (const f of funnel) {
-          const q = closestOnSeg(b.body.position.x, b.body.position.y, f);
-          const dx = b.body.position.x - q.x, dy = b.body.position.y - q.y;
-          const d = Math.hypot(dx, dy);
-          if (d < b.r && d > 0.0001) {
-            const nx = dx / d, ny = dy / d;
-            Matter.Body.setPosition(b.body, { x: q.x + nx * b.r, y: q.y + ny * b.r });
-            const v = b.body.velocity;
-            const vn = v.x * nx + v.y * ny;
-            if (vn < 0) Matter.Body.setVelocity(b.body, { x: v.x - 1.4 * vn * nx, y: v.y - 1.4 * vn * ny });
-          }
-        }
+      hit(b) {
+        const d1 = g1.depth(b), d2 = g2.depth(b);
+        const thr = Math.max(2, b.r * 0.35);
+        // Grabbed at the nip (touching both gears, low between them)…
+        const nip = d1 > -4 && d2 > -4 && b.body.position.y > gy - gr * 0.7;
+        // …or pinched hard against a single gear / the funnel…
+        const pinch = d1 > thr || d2 > thr;
+        // …or discharged below the gears.
+        const discharged = b.body.position.y > gy + gr * 0.6;
+        return nip || pinch || discharged;
       },
-      hit: (b) => circleCircleHit(b.body.position.x, b.body.position.y, b.r, CX - gx, gy, gr * 0.86)
-        || circleCircleHit(b.body.position.x, b.body.position.y, b.r, CX + gx, gy, gr * 0.86),
       childSpawn() {
         return { x: CX + rngRange(sim.rng, -R * 0.6, R * 0.6), y: CY - R * 0.82 };
       },
@@ -267,7 +295,7 @@ const shredder: ModeDef = {
           ctx.restore();
         }
         if (layer !== 'over') return;
-        const rot = sim.machineT * 2.4 * s.machineSpeed;
+        const rot = sim.machineT * 3.2 * s.machineSpeed;
         drawGear(ctx, CX - gx, gy, gr, rot, 11, s.machineStyle, s.accent, s.glow);
         drawGear(ctx, CX + gx, gy, gr, -rot + 0.28, 11, s.machineStyle, s.accent, s.glow);
       },
@@ -408,9 +436,11 @@ const race: ModeDef = {
   defaults: { gravity: 0.5, arenaShape: 'square', ballRadius: 19, ballSpeed: 520, duration: 30, trails: true },
   hide: ['gravity', 'arenaShape', 'children', 'maxBalls', 'machineSpeed', 'palette'],
   fixedShape: 'square' as ArenaShape,
+  ballPhysics: { restitution: 0.42, friction: 0.03, frictionAir: 0.004 },
   create(sim: Sim): ModeInstance {
     const R = sim.arena.R;
     const S = R * 0.92;
+    const world = sim.engine.world;
     // Zigzag ramps: marbles roll down alternating slopes — a real marble-run.
     const ramps: Seg[] = [];
     const pegs: { x: number; y: number }[] = [];
@@ -423,9 +453,13 @@ const race: ModeDef = {
       const hiX = leftToRight ? CX - S * 0.82 : CX + S * 0.82;
       const loX = leftToRight ? CX + S * 0.52 : CX - S * 0.52;
       ramps.push({ ax: hiX, ay: y, bx: loX, by: y + rowGap * 0.62, nx: 0, ny: -1 });
+      staticWall(world, hiX, y, loX, y + rowGap * 0.62, 16);
       // A couple of pegs above each ramp to scatter the landing.
-      pegs.push({ x: CX + (leftToRight ? -S * 0.2 : S * 0.2), y: y - rowGap * 0.42 });
-      pegs.push({ x: CX + (leftToRight ? S * 0.28 : -S * 0.28), y: y - rowGap * 0.3 });
+      const p1 = { x: CX + (leftToRight ? -S * 0.2 : S * 0.2), y: y - rowGap * 0.42 };
+      const p2 = { x: CX + (leftToRight ? S * 0.28 : -S * 0.28), y: y - rowGap * 0.3 };
+      pegs.push(p1, p2);
+      staticPeg(world, p1.x, p1.y, 8);
+      staticPeg(world, p2.x, p2.y, 8);
     }
     const colors = ['#ff4757', '#1e90ff', '#ffdd59', '#2ed573'];
     const names = ['Kırmızı', 'Mavi', 'Sarı', 'Yeşil'];
@@ -433,38 +467,8 @@ const race: ModeDef = {
     let dropped = 0, dropTimer = 0;
     let winner = -1;
     const marbles: Ball[] = [];
-    const collideSeg = (b: Ball, s: Seg, rest: number) => {
-      const q = closestOnSeg(b.body.position.x, b.body.position.y, s);
-      const dx = b.body.position.x - q.x, dy = b.body.position.y - q.y;
-      const d = Math.hypot(dx, dy);
-      if (d < b.r && d > 0.0001) {
-        const nx = dx / d, ny = dy / d;
-        Matter.Body.setPosition(b.body, { x: q.x + nx * b.r, y: q.y + ny * b.r });
-        const v = b.body.velocity;
-        const vn = v.x * nx + v.y * ny;
-        if (vn < 0) Matter.Body.setVelocity(b.body, { x: v.x - (1 + rest) * vn * nx, y: v.y - (1 + rest) * vn * ny });
-      }
-    };
     return {
       noNormalize: true,
-      constrain(b) {
-        for (const r of ramps) collideSeg(b, r, 0.25);
-        for (const p of pegs) {
-          const dx = b.body.position.x - p.x, dy = b.body.position.y - p.y;
-          const d = Math.hypot(dx, dy);
-          const rr = b.r + 8;
-          if (d < rr && d > 0.0001) {
-            const nx = dx / d, ny = dy / d;
-            Matter.Body.setPosition(b.body, { x: p.x + nx * rr, y: p.y + ny * rr });
-            const v = b.body.velocity;
-            const vn = v.x * nx + v.y * ny;
-            if (vn < 0) {
-              const jit = rngRange(sim.rng, -0.6, 0.6);
-              Matter.Body.setVelocity(b.body, { x: v.x - 1.5 * vn * nx + jit, y: v.y - 1.5 * vn * ny });
-            }
-          }
-        }
-      },
       update(dt) {
         if (dropped < 4) {
           dropTimer += dt;
@@ -646,8 +650,10 @@ const plinko: ModeDef = {
   defaults: { gravity: 0.85, arenaShape: 'square', ballRadius: 17, duration: 30 },
   hide: ['gravity', 'arenaShape', 'children', 'maxBalls', 'ballSpeed', 'machineStyle'],
   fixedShape: 'square' as ArenaShape,
+  ballPhysics: { restitution: 0.5, friction: 0.05, frictionAir: 0.004 },
   create(sim: Sim): ModeInstance {
     const R = sim.arena.R;
+    const world = sim.engine.world;
     const pegs: { x: number; y: number }[] = [];
     const rows = 9;
     const y0 = CY - R * 0.58, spanY = R * 0.95;
@@ -657,6 +663,7 @@ const plinko: ModeDef = {
       for (let c = 0; c < n; c++) {
         const x = CX - spanX / 2 + (c / (n - 1)) * spanX;
         pegs.push({ x, y: y0 + (r / (rows - 1)) * spanY });
+        staticPeg(world, x, y0 + (r / (rows - 1)) * spanY, 9);
       }
     }
     const mults = [2, 1, 3, 1, 10, 1, 3, 1, 2];
@@ -668,40 +675,12 @@ const plinko: ModeDef = {
     for (let i = 0; i <= slotN; i++) {
       const x = sx0 + i * slotW;
       dividers.push({ ax: x, ay: slotY, bx: x, by: slotY + 150, nx: 1, ny: 0 });
+      staticWall(world, x, slotY, x, slotY + 150, 10);
     }
     const flash = new Float32Array(slotN);
     let score = 0, dropTimer = 0.4;
     return {
       noNormalize: true,
-      constrain(b) {
-        for (const p of pegs) {
-          const dx = b.body.position.x - p.x, dy = b.body.position.y - p.y;
-          const d = Math.hypot(dx, dy);
-          const rr = b.r + 9;
-          if (d < rr && d > 0.0001) {
-            const nx = dx / d, ny = dy / d;
-            Matter.Body.setPosition(b.body, { x: p.x + nx * rr, y: p.y + ny * rr });
-            const v = b.body.velocity;
-            const vn = v.x * nx + v.y * ny;
-            if (vn < 0) {
-              const jit = rngRange(sim.rng, -0.8, 0.8);
-              Matter.Body.setVelocity(b.body, { x: v.x - 1.45 * vn * nx + jit, y: v.y - 1.45 * vn * ny });
-            }
-          }
-        }
-        for (const dv of dividers) {
-          const q = closestOnSeg(b.body.position.x, b.body.position.y, dv);
-          const dx = b.body.position.x - q.x, dy = b.body.position.y - q.y;
-          const d = Math.hypot(dx, dy);
-          if (d < b.r + 5 && d > 0.0001) {
-            const nx = dx / d, ny = dy / d;
-            Matter.Body.setPosition(b.body, { x: q.x + nx * (b.r + 5), y: q.y + ny * (b.r + 5) });
-            const v = b.body.velocity;
-            const vn = v.x * nx + v.y * ny;
-            if (vn < 0) Matter.Body.setVelocity(b.body, { x: v.x - 1.4 * vn * nx, y: v.y - 1.4 * vn * ny });
-          }
-        }
-      },
       update(dt) {
         flash.forEach((_, i) => { flash[i] = Math.max(0, flash[i] - dt * 1.8); });
         if (sim.burstAt < 0 && sim.winAt < 0) {
@@ -780,6 +759,7 @@ const glass: ModeDef = {
   defaults: { gravity: 0.9, arenaShape: 'square', ballRadius: 24, duration: 30, effect: 'sparks', sound: 'glass' },
   hide: ['gravity', 'arenaShape', 'children', 'maxBalls', 'ballSpeed', 'palette', 'machineStyle'],
   fixedShape: 'square' as ArenaShape,
+  ballPhysics: { restitution: 0.4, friction: 0.05, frictionAir: 0.002 },
   create(sim: Sim): ModeInstance {
     const R = sim.arena.R;
     const pw = R * 1.02, ph = R * 1.32;

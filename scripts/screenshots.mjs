@@ -26,7 +26,8 @@ const names = await page.evaluate(() => [...document.querySelectorAll('.mode-car
 fs.mkdirSync(path.join(root,'test-artifacts','shots'),{recursive:true});
 for (const n of names) {
   await page.evaluate((name)=>{ [...document.querySelectorAll('.mode-card')].find(c=>c.querySelector('.mode-name').textContent===name).click(); }, n);
-  await new Promise(r=>setTimeout(r,4200));
+  const waitMs = ['Çift Pres','Dev Pres','Dört Yön'].includes(n) ? 980 : (['Kanca Çarkı','Öğütücü'].includes(n) ? 2600 : 4200);
+  await new Promise(r=>setTimeout(r,waitMs));
   const file = n.replace(/[^a-z0-9]/gi,'_') + '.png';
   await page.screenshot({ path: path.join(root,'test-artifacts','shots',file) });
   console.log('shot', n);

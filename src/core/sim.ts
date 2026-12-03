@@ -6,7 +6,7 @@ import { PALETTES } from './settings';
 import { MODES } from './modes';
 
 const TAU = Math.PI * 2;
-const SUBSTEPS = 4;
+const SUBSTEPS = 5;
 const MAX_PARTICLES = 680;
 
 export interface SimOpts {
@@ -43,6 +43,7 @@ export class Sim {
   colorCursor = 0;
   initialCount = 0;
   private lastPaintSound = -1;
+  private lastClack = -1;
 
   constructor(settings: Settings, opts: SimOpts = {}) {
     this.settings = settings;
@@ -53,12 +54,34 @@ export class Sim {
 
     this.engine = Matter.Engine.create({
       enableSleeping: false,
-      positionIterations: 4,
-      velocityIterations: 3,
+      positionIterations: 6,
+      velocityIterations: 4,
       constraintIterations: 1,
     });
     this.engine.gravity.x = 0;
     this.engine.gravity.y = settings.gravity;
+
+    // Ball↔ball and ball↔machine contact feedback: real collisions become
+    // audible ticks, so collective interaction is heard as well as seen.
+    Matter.Events.on(this.engine, 'collisionStart', (ev) => {
+      for (const pair of ev.pairs) {
+        const ba = (pair.bodyA as unknown as { plugin?: { ball?: Ball } }).plugin?.ball;
+        const bb = (pair.bodyB as unknown as { plugin?: { ball?: Ball } }).plugin?.ball;
+        const machine = pair.bodyA.label === 'machine' || pair.bodyB.label === 'machine';
+        if (!ba && !bb) continue;
+        if (!ba || !bb) {
+          if (!machine) continue;
+        }
+        const dvx = pair.bodyA.velocity.x - pair.bodyB.velocity.x;
+        const dvy = pair.bodyA.velocity.y - pair.bodyB.velocity.y;
+        const sp = Math.hypot(dvx, dvy);
+        if (sp < 2.4 || this.t - this.lastClack < 0.05) continue;
+        this.lastClack = this.t;
+        const mx = (pair.bodyA.position.x + pair.bodyB.position.x) / 2;
+        const my = (pair.bodyA.position.y + pair.bodyB.position.y) / 2;
+        this.emit('bounce', mx, my, Math.min(0.5, sp * 0.055));
+      }
+    });
 
     this.def = MODES[settings.mode];
     const shape = this.def.fixedShape ?? settings.arenaShape;
@@ -91,11 +114,12 @@ export class Sim {
     if (this.balls.length >= 1200) return null;
     const r = opts.r ?? this.settings.ballRadius;
     const p = clampToArena(this.arena, x, y, r);
+    const phys = this.def.ballPhysics;
     const body = Matter.Bodies.circle(p.x, p.y, r, {
-      restitution: this.settings.restitution,
-      friction: 0,
-      frictionStatic: 0,
-      frictionAir: 0,
+      restitution: phys?.restitution ?? this.settings.restitution,
+      friction: phys?.friction ?? 0,
+      frictionStatic: phys?.friction ?? 0,
+      frictionAir: phys?.frictionAir ?? 0,
       density: 0.0012,
       slop: 0.02,
       label: 'ball',

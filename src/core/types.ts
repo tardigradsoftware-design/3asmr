@@ -98,6 +98,8 @@ export interface ModeDef {
   defaults: Partial<Settings>;
   hide: string[];
   fixedShape?: ArenaShape;
+  /** Per-mode ball material overrides (gravity modes need grip + lower bounce). */
+  ballPhysics?: { restitution?: number; friction?: number; frictionAir?: number };
   create(sim: import('./sim').Sim): ModeInstance;
 }
 
