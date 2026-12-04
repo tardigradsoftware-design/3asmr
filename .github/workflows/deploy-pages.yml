@@ -1,7 +1,9 @@
 name: Deploy static studio to GitHub Pages
 
 # Siteyi üretir ve GitHub Pages'e yayınlar (branch gerekmez, artifact ile çalışır).
-# Pages ilk çalıştırmada otomatik açılır (enablement: true).
+# Pages'in repo ayarlarından BİR KEZ açılması gerekir:
+#   Settings → Pages → Build and deployment → Source: GitHub Actions
+# Açıldıktan sonra bu workflow her push'ta kendiliğinden yayınlar.
 
 on:
   push:
@@ -20,12 +22,14 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    outputs:
+      pages_ready: ${{ steps.pages.outcome == 'success' }}
     steps:
       - uses: actions/checkout@v4
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
           cache-dependency-path: template/package-lock.json
 
@@ -41,17 +45,27 @@ jobs:
         working-directory: template
         run: npm run build:pages
 
-      - name: Configure Pages (creates the site on first run)
+      - name: Configure Pages
+        id: pages
         uses: actions/configure-pages@v5
         with:
           enablement: true
+        continue-on-error: true
+
+      - name: Pages henüz açık değil
+        if: steps.pages.outcome != 'success'
+        run: |
+          echo "::warning::GitHub Pages bu repoda açık değil. Repo → Settings → Pages → Build and deployment → Source: GitHub Actions seç, sonra bu workflow'u yeniden çalıştır."
+          echo "Build hazır: template/dist-pages (index.html + scans/, 57 MB)."
 
       - uses: actions/upload-pages-artifact@v3
+        if: steps.pages.outcome == 'success'
         with:
           path: template/dist-pages
 
   deploy:
     needs: build
+    if: needs.build.outputs.pages_ready == 'true'
     runs-on: ubuntu-latest
     environment:
       name: github-pages
