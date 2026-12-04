@@ -330,7 +330,7 @@ const html = `<!DOCTYPE html>
 
       <div class="row">
         <button id="btnRandom" class="btn-random">🎲 Random Set & Gıda</button>
-        <button id="btnDownloadOne" class="btn-primary">⬇ Videoyu Kaydet</button>
+        <button id="btnDownloadOne" class="btn-primary">⬇ Videoyu Kaydet (MP4 · 30 FPS sabit)</button>
       </div>
 
       <h2>🎥 2) Sinema, Ses & Efekt Seçenekleri (Aç / Kapat)</h2>
@@ -342,7 +342,7 @@ const html = `<!DOCTYPE html>
         <label class="chk"><input id="chkResidue" type="checkbox" checked /> 🔪 Bıçakta Islak Kesim İzi</label>
         <label class="chk"><input id="chkChefProps" type="checkbox" checked /> 🧂 Tezgah Şef Dekorları</label>
         <label class="chk"><input id="chkBinaural" type="checkbox" checked /> 🎧 3D Binaural Kulaklık Sesi</label>
-        <label class="chk"><input id="chkHoning" type="checkbox" checked /> ⚔️ 0:00 Masat Bileme Sesi</label>
+        <label class="chk"><input id="chkHoning" type="checkbox" /> ⚔️ 0:00 Masat Bileme Sesi (kapalı önerilir)</label>
         <label class="chk"><input id="chkHook" type="checkbox" checked /> ⚡ 1.5sn Final Hook Girişi</label>
         <label class="chk"><input id="chkShake" type="checkbox" checked /> 💥 Mikro Bıçak Darbe Hissi</label>
         <label class="chk"><input id="chkSparks" type="checkbox" checked /> 💦 Gerçek Özsuyu / Kırıntı</label>
@@ -355,7 +355,7 @@ const html = `<!DOCTYPE html>
 
       <h2>⚡ 3) Hızlı Komut & Kayıt Kalitesi</h2>
       <div class="cmd-box">
-        <span style="font-size:11px;color:#a89f93;">Örnek: <b>"bana 10 tane 30s video indir"</b> veya <b>"random karpuz indir"</b></span>
+        <span style="font-size:11px;color:#a89f93;">Kare kare kodlanır → donma/takılma yok. Örnek: <b>"bana 10 tane 30s video indir"</b> veya <b>"random karpuz indir"</b></span>
         <div class="cmd-row">
           <input id="commandInput" type="text" placeholder="bana 10 tane video indir..." />
           <button id="btnRunCmd" class="btn-primary">Çalıştır</button>
