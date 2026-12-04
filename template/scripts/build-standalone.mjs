@@ -16,405 +16,502 @@ const html = `<!DOCTYPE html>
 <html lang="tr">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>RainbowASMR001 — Sinematik Fotogerçekçi ASMR Stüdyosu (v4 Cinema Master)</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f0e0d" />
+  <title>RainbowASMR001 — Sinematik ASMR Stüdyosu</title>
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #0f0e0d;
+      --panel: #171513;
+      --panel-2: #11100f;
+      --line: rgba(255,255,255,0.09);
+      --gold: #d4af7a;
+      --gold-2: #e5c697;
+      --text: #f4f1ec;
+      --muted: #a89f93;
+      --safe-b: env(safe-area-inset-bottom, 0px);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html, body { height: 100%; }
     body {
       font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background: #0f0e0d;
-      color: #f4f1ec;
-      min-height: 100vh;
+      background: var(--bg);
+      color: var(--text);
       display: flex;
       flex-direction: column;
+      overflow: hidden;
     }
+
+    /* ── Compact top bar ─────────────────────────────────────────────── */
     header {
-      padding: 12px 24px;
-      background: #171513;
-      border-bottom: 1px solid rgba(212,175,122,0.18);
       display: flex;
       align-items: center;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 12px;
+      gap: 8px;
+      padding: 7px 10px;
+      background: #15130f;
+      border-bottom: 1px solid rgba(212,175,122,0.16);
+      flex-shrink: 0;
+      min-height: 46px;
     }
-    .logo {
-      font-size: 17px;
-      font-weight: 800;
-      color: #d4af7a;
-      letter-spacing: 1.1px;
-    }
-    .main {
-      display: grid;
-      grid-template-columns: 495px 1fr;
-      gap: 22px;
-      padding: 16px 22px;
-      max-width: 1460px;
-      width: 100%;
-      margin: 0 auto;
+    .logo { font-size: 13px; font-weight: 800; color: var(--gold); letter-spacing: .4px; white-space: nowrap; }
+    .logo .sub { display: none; }
+    .badge {
+      font-size: 10.5px;
+      color: #d8d0c4;
+      background: rgba(255,255,255,0.045);
+      border: 1px solid rgba(212,175,122,0.2);
+      border-radius: 6px;
+      padding: 4px 8px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
       flex: 1;
+      min-width: 0;
     }
-    @media (max-width: 980px) {
-      .main { grid-template-columns: 1fr; }
-    }
-    .panel {
-      background: #181614;
-      border: 1px solid rgba(255,255,255,0.08);
-      border-radius: 14px;
-      padding: 15px 17px;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-      box-shadow: 0 16px 40px rgba(0,0,0,0.55);
-      max-height: calc(100vh - 82px);
-      overflow-y: auto;
-    }
-    .panel h2 {
-      font-size: 12px;
-      text-transform: uppercase;
-      letter-spacing: 1.3px;
-      color: #c8b69e;
-      margin-top: 3px;
-    }
-    label {
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-      font-size: 12px;
-      color: #d6cec2;
-      font-weight: 600;
-    }
-    input[type="text"], input[type="number"], select, textarea {
-      background: #100f0e;
+    .top-actions { display: flex; gap: 6px; flex-shrink: 0; }
+    .icon-btn {
+      width: 34px; height: 32px;
+      display: grid; place-items: center;
+      background: #221f1c;
       border: 1px solid rgba(255,255,255,0.14);
       border-radius: 8px;
+      color: #f0e9e0;
+      font-size: 14px;
+      cursor: pointer;
+      padding: 0;
+    }
+    .icon-btn:active { transform: scale(.96); }
+    .icon-btn.active { background: rgba(212,175,122,0.22); border-color: var(--gold); color: #fff6e8; }
+
+    /* ── Workspace: preview + controls ───────────────────────────────── */
+    .workspace {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: minmax(300px, 44%) 1fr;
+    }
+    .stage {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 10px;
+      min-height: 0;
+      position: relative;
+      background: radial-gradient(circle at 50% 35%, #1a1714 0%, #0c0b0a 70%);
+    }
+    .canvas-holder {
+      position: relative;
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+    }
+    canvas#previewCanvas {
+      height: 100%;
+      max-height: 100%;
+      max-width: 100%;
+      aspect-ratio: 9 / 16;
+      object-fit: contain;
+      border-radius: 12px;
+      box-shadow: 0 14px 40px rgba(0,0,0,0.75);
+      border: 1px solid rgba(255,255,255,0.1);
+      background: #000;
+    }
+    .transport {
+      width: 100%;
+      max-width: 460px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .transport .play {
+      min-width: 92px;
       padding: 8px 10px;
+      font-size: 12px;
+    }
+    .transport input[type="range"] { flex: 1; accent-color: var(--gold); height: 22px; }
+    .time { font-size: 11px; color: var(--muted); min-width: 74px; text-align: right; font-variant-numeric: tabular-nums; }
+
+    /* ── Controls panel with tabs ────────────────────────────────────── */
+    .controls {
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      background: var(--panel);
+      border-left: 1px solid rgba(255,255,255,0.07);
+    }
+    .tabs {
+      display: flex;
+      gap: 4px;
+      padding: 6px 8px;
+      border-bottom: 1px solid var(--line);
+      overflow-x: auto;
+      scrollbar-width: none;
+      flex-shrink: 0;
+    }
+    .tabs::-webkit-scrollbar { display: none; }
+    .tab {
+      flex: 1;
+      min-width: 74px;
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 8px;
+      color: #b9b0a4;
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 7px 6px;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+    .tab.active { background: rgba(212,175,122,0.16); border-color: rgba(212,175,122,0.5); color: #fff6e8; }
+    .tab-body { flex: 1; overflow-y: auto; padding: 10px; min-height: 0; }
+    .pane { display: none; flex-direction: column; gap: 9px; }
+    .pane.active { display: flex; }
+
+    label { display: flex; flex-direction: column; gap: 4px; font-size: 11.5px; color: #cfc7bb; font-weight: 600; }
+    input[type="text"], input[type="number"], select, textarea {
+      background: #0d0c0b;
+      border: 1px solid rgba(255,255,255,0.13);
+      border-radius: 8px;
+      padding: 8px 9px;
       color: #f7f4ef;
       font-size: 13px;
       outline: none;
       font-family: inherit;
+      width: 100%;
+      min-height: 36px;
     }
-    textarea {
-      resize: vertical;
-      min-height: 62px;
-      font-size: 11.5px;
-      color: #d9d1c5;
-      line-height: 1.35;
-    }
-    input:focus, select:focus, textarea:focus { border-color: #d4af7a; }
-    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
-    .toggles {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 6px 9px;
-      background: #11100f;
+    textarea { resize: vertical; min-height: 90px; font-size: 11.5px; color: #d9d1c5; line-height: 1.35; }
+    input:focus, select:focus, textarea:focus { border-color: var(--gold); }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .row.three { grid-template-columns: 1fr 1fr 1fr; }
+
+    button {
+      cursor: pointer;
+      border: none;
+      border-radius: 9px;
       padding: 9px 11px;
-      border-radius: 10px;
-      border: 1px solid rgba(255,255,255,0.07);
+      font-size: 12.5px;
+      font-weight: 700;
+      color: inherit;
+      transition: transform .1s, opacity .15s;
     }
+    button:active { transform: scale(.98); }
+    button:disabled { opacity: .45; cursor: not-allowed; }
+    .btn-primary { background: var(--gold); color: #14110e; }
+    .btn-random { background: #2b2723; border: 1px solid rgba(212,175,122,0.45); color: #f4efe8; }
+    .btn-subtle { background: #221f1c; border: 1px solid rgba(255,255,255,0.14); color: #ebe4da; }
+    .btn-safe { background: #192920; border: 1px solid rgba(140,224,154,0.42); color: #a9f0b6; }
+    .btn-batch { background: linear-gradient(90deg, #cfa670, var(--gold-2)); color: #14110e; }
+    .btn-danger { background: #b52b2b; color: #fff; display: none; }
+    .btn-block { width: 100%; }
+
+    .card {
+      background: var(--panel-2);
+      border: 1px solid rgba(255,255,255,0.07);
+      border-radius: 10px;
+      padding: 9px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    .card-title {
+      font-size: 10.5px;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      color: #b7a992;
+      font-weight: 800;
+    }
+
+    /* Toggle grid: compact pill switches */
+    .toggles { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
     .chk {
       display: flex;
       flex-direction: row;
       align-items: center;
       gap: 6px;
-      font-size: 11.8px;
+      font-size: 11.3px;
       color: #e6dfd5;
       cursor: pointer;
       user-select: none;
       font-weight: 500;
-    }
-    .chk input { accent-color: #d4af7a; width: 14px; height: 14px; cursor: pointer; flex-shrink: 0; }
-    button {
-      cursor: pointer;
-      border: none;
-      border-radius: 9px;
-      padding: 9px 12px;
-      font-size: 12.8px;
-      font-weight: 700;
-      transition: transform 0.1s, opacity 0.15s;
-    }
-    button:active { transform: scale(0.98); }
-    button:disabled { opacity: 0.45; cursor: not-allowed; }
-    .btn-primary {
-      background: #d4af7a;
-      color: #14110e;
-    }
-    .btn-random {
-      background: #2b2723;
-      border: 1px solid rgba(212,175,122,0.45);
-      color: #f4efe8;
-    }
-    .btn-subtle {
-      background: #221f1c;
-      border: 1px solid rgba(255,255,255,0.14);
-      color: #ebe4da;
-    }
-    .btn-safe {
-      background: #192920;
-      border: 1px solid rgba(140,224,154,0.42);
-      color: #a9f0b6;
-    }
-    .btn-batch {
-      background: linear-gradient(90deg, #cfa670, #e5c697);
-      color: #14110e;
-    }
-    .btn-danger {
-      background: #b52b2b;
-      color: #fff;
-      display: none;
-    }
-    .cmd-box {
-      background: #11100f;
-      border: 1px solid rgba(212,175,122,0.28);
-      border-radius: 10px;
-      padding: 9px 11px;
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-    }
-    .cmd-row { display: flex; gap: 8px; }
-    .cmd-row input { flex: 1; }
-    .ram-box {
-      background: #111613;
-      border: 1px solid rgba(140,224,154,0.25);
-      border-radius: 10px;
-      padding: 9px 11px;
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-    }
-    .cli-note {
-      font-size: 11px;
-      color: #9e968b;
-      background: #11100f;
-      padding: 7px 10px;
+      background: #15130f;
+      border: 1px solid rgba(255,255,255,0.07);
       border-radius: 8px;
-      border: 1px dashed rgba(212,175,122,0.22);
-      line-height: 1.4;
+      padding: 7px 8px;
+      min-height: 34px;
+      line-height: 1.15;
     }
-    .cli-note code {
-      color: #e5c697;
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    }
+    .chk input { accent-color: var(--gold); width: 15px; height: 15px; flex-shrink: 0; }
+    .chk.wide { grid-column: span 2; }
+
+    /* Food chips */
     .food-chips {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 6px;
-      background: #11100f;
-      padding: 8px;
+      grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+      gap: 5px;
+      background: var(--panel-2);
+      padding: 7px;
       border-radius: 10px;
-      border: 1px solid rgba(212,175,122,0.22);
-      max-height: 196px;
+      border: 1px solid rgba(212,175,122,0.2);
+      max-height: 178px;
       overflow-y: auto;
     }
     .food-chip {
       background: #1d1a17;
       border: 1px solid rgba(255,255,255,0.1);
       color: #e9e2d8;
-      border-radius: 8px;
-      padding: 6px 7px;
-      font-size: 11.3px;
+      border-radius: 7px;
+      padding: 7px 6px;
+      font-size: 11px;
       font-weight: 600;
-      text-align: left;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
+      min-height: 32px;
     }
-    .food-chip.active {
-      background: rgba(212,175,122,0.22);
-      border-color: #d4af7a;
-      color: #fff8ed;
-    }
-    .preview-wrap {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 12px;
-    }
-    canvas#previewCanvas {
-      height: min(77vh, 770px);
-      image-rendering: auto;
-      aspect-ratio: 9 / 16;
-      border-radius: 16px;
-      box-shadow: 0 22px 56px rgba(0,0,0,0.75);
-      border: 1px solid rgba(255,255,255,0.12);
-      background: #000;
-    }
-    .scrubber-bar {
-      width: 100%;
-      max-width: 440px;
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
-    .scrubber-bar input[type="range"] { flex: 1; accent-color: #d4af7a; }
-    .badge {
-      font-size: 12px;
-      background: rgba(255,255,255,0.05);
-      border: 1px solid rgba(212,175,122,0.22);
-      padding: 6px 13px;
-      border-radius: 8px;
-      color: #e8e1d7;
-    }
+    .food-chip.active { background: rgba(212,175,122,0.22); border-color: var(--gold); color: #fff8ed; }
+
+    .note { font-size: 10.5px; color: var(--muted); line-height: 1.4; }
+    .note code { color: var(--gold-2); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+
     .progress-outer {
-      width: 100%;
-      height: 8px;
+      height: 6px;
       background: #0d0c0b;
       border-radius: 999px;
       overflow: hidden;
       border: 1px solid rgba(255,255,255,0.08);
+      flex-shrink: 0;
     }
-    .progress-inner {
-      width: 0%;
-      height: 100%;
-      background: #d4af7a;
-      transition: width 0.12s;
+    .progress-inner { width: 0%; height: 100%; background: var(--gold); transition: width .12s; }
+    .footer-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 10px;
+      border-top: 1px solid var(--line);
+      background: #15130f;
+      flex-shrink: 0;
+      padding-bottom: calc(7px + var(--safe-b));
     }
     .status {
-      font-size: 12px;
+      font-size: 11px;
       color: #cfc6b9;
-      min-height: 18px;
+      flex: 1;
+      min-width: 0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
+    .progress-outer { width: 90px; }
+
+    /* ── Mobile: preview on top, sheet with tabs below ───────────────── */
+    @media (max-width: 860px) {
+      .workspace { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr) auto; }
+      .stage { padding: 6px 8px 4px; gap: 6px; }
+      .controls { border-left: none; border-top: 1px solid rgba(255,255,255,0.08); max-height: 46vh; }
+      .tab-body { padding: 8px; }
+      .logo { font-size: 11.5px; }
+      .badge { display: none; }
+      .toggles { grid-template-columns: 1fr 1fr; }
+      .food-chips { max-height: 130px; }
+    }
+    @media (max-width: 420px) {
+      .transport .play { min-width: 76px; font-size: 11px; padding: 7px 8px; }
+      .time { min-width: 62px; font-size: 10px; }
+      .tab { min-width: 64px; font-size: 10.5px; padding: 6px 4px; }
+    }
+    /* Landscape phones: side-by-side, very compact */
+    @media (max-height: 520px) and (orientation: landscape) {
+      .workspace { grid-template-columns: minmax(240px, 38%) 1fr; grid-template-rows: 1fr; }
+      .controls { border-top: none; border-left: 1px solid rgba(255,255,255,0.08); max-height: none; }
+      header { min-height: 38px; padding: 4px 8px; }
+    }
+    .pane[data-pane="export"] .export-actions { display: flex; flex-direction: column; gap: 7px; }
+    .quick { display: grid; grid-template-columns: 1fr 1fr 1.2fr; gap: 7px; }
+    .quick button { min-height: 38px; font-size: 12px; padding: 8px 6px; white-space: nowrap; }
+    @media (max-width: 860px) { .quick { display: none; } }
   </style>
 </head>
 <body>
   <header>
-    <div class="logo">🎬 RAINBOWASMR001 — 8'Lİ SİNEMA MOTORU & SIFIR-RAM STÜDYOSU</div>
+    <div class="logo">🎬 RAINBOWASMR001</div>
     <div id="styleBadge" class="badge">Yükleniyor...</div>
+    <div class="top-actions">
+      <button id="btnRandomTop" class="icon-btn" title="Rastgele set & gıda">🎲</button>
+      <button id="btnSaveTop" class="icon-btn" title="Videoyu kaydet (MP4)">⬇</button>
+      <button id="btnFullTop" class="icon-btn" title="Tam ekran önizleme">⛶</button>
+    </div>
   </header>
 
-  <div class="main">
-    <div class="panel">
-      <h2>🔪 1) Gerçek 3D Taranmış Gıda & Mutfak Seti Seçimi</h2>
-      <label>
-        Doğranacak Gıda (21 Gerçek CC0 Kamera Taraması — Tıkla veya Seç)
-        <select id="foodSelect"></select>
-      </label>
-      <div id="foodChips" class="food-chips"></div>
-
-      <div class="row">
-        <label>
-          Süre & Turlar
-          <select id="durationSelect">
-            <option value="30s" selected>30sn (12 → 90 → 1500)</option>
-            <option value="40s">40sn (12 → 36 → 240 → 1500)</option>
-            <option value="60s">60sn (12 → 36 → 120 → 450 → 1500)</option>
-            <option value="80s">80sn (12 → 36 → 120 → 360 → 750 → 1500)</option>
-          </select>
-        </label>
-        <label>
-          Şam Çeliği Bıçak
-          <select id="knifeSelect">
-            <option value="auto" selected>Otomatik (Her Sette Değişir)</option>
-            <option value="chef">Şef Bıçağı (Damascus)</option>
-            <option value="santoku">Japon Santoku</option>
-            <option value="yanagiba">Uzun Yanagiba</option>
-            <option value="cleaver">Kasap Satırı</option>
-            <option value="ceramic">Siyah Seramik Şef Bıçağı</option>
-            <option value="nakiri">Nakiri Sebze Bıçağı (Kare Uç)</option>
-          </select>
-        </label>
+  <div class="workspace">
+    <div class="stage">
+      <div class="canvas-holder">
+        <canvas id="previewCanvas"></canvas>
       </div>
-
-      <div class="row">
-        <label>
-          Metal Tabela Marka Yazısı
-          <input id="brandInput" type="text" value="RainbowASMR001" />
-        </label>
-        <label>
-          Sinema Seti No (Her sayı ayrı set/dekor)
-          <input id="videoNumInput" type="number" min="1" max="99999" value="1" />
-        </label>
-      </div>
-
-      <div class="row">
-        <button id="btnRandom" class="btn-random">🎲 Random Set & Gıda</button>
-        <button id="btnDownloadOne" class="btn-primary">⬇ Videoyu Kaydet (MP4 · 30 FPS sabit)</button>
-      </div>
-
-      <h2>🎥 2) Sinema, Ses & Efekt Seçenekleri (Aç / Kapat)</h2>
-      <div class="toggles">
-        <label class="chk"><input id="chkCinemaCam" type="checkbox" checked /> 🎥 85mm Kamera Yönetmeni</label>
-        <label class="chk"><input id="chkCinemaGrade" type="checkbox" checked /> 🎞️ 35mm Film Grain & Bloom</label>
-        <label class="chk"><input id="chkBulletTime" type="checkbox" checked /> ⏱️ 1500 Küp Bullet-Time</label>
-        <label class="chk"><input id="chkSteam" type="checkbox" checked /> ♨️ Sıcak Buhar & Özsuyu Sisi</label>
-        <label class="chk"><input id="chkResidue" type="checkbox" checked /> 🔪 Bıçakta Islak Kesim İzi</label>
-        <label class="chk"><input id="chkChefProps" type="checkbox" checked /> 🧂 Tezgah Şef Dekorları</label>
-        <label class="chk"><input id="chkBinaural" type="checkbox" checked /> 🎧 3D Binaural Kulaklık Sesi</label>
-        <label class="chk"><input id="chkHoning" type="checkbox" /> ⚔️ 0:00 Masat Bileme Sesi (kapalı önerilir)</label>
-        <label class="chk"><input id="chkHook" type="checkbox" checked /> ⚡ 1.5sn Final Hook Girişi</label>
-        <label class="chk"><input id="chkShake" type="checkbox" checked /> 💥 Mikro Bıçak Darbe Hissi</label>
-        <label class="chk"><input id="chkSparks" type="checkbox" checked /> 💦 Gerçek Özsuyu / Kırıntı</label>
-        <label class="chk"><input id="chkJuice" type="checkbox" checked /> 💧 Tahtada Islak Su/Yağ İzi</label>
-        <label class="chk"><input id="chkProgress" type="checkbox" checked /> 📏 İnce Şampanya Bar</label>
-        <label class="chk"><input id="chkLevel" type="checkbox" checked /> 🏷️ Minimal ROUND / SLOW-MO</label>
-        <label class="chk" style="grid-column: span 2;"><input id="chkAutoPack" type="checkbox" checked /> 📦 Video İle Birlikte Otomatik 4K Thumbnail PNG + YouTube Paketi Kaydet</label>
-        <label class="chk" style="grid-column: span 2;"><input id="chkEndCard" type="checkbox" /> 🏁 Kapanış Ekranı (Kapalı = ♾️ Kusursuz Sonsuz Döngü)</label>
-      </div>
-
-      <h2>⚡ 3) Hızlı Komut & Kayıt Kalitesi</h2>
-      <div class="cmd-box">
-        <span style="font-size:11px;color:#a89f93;">Kare kare kodlanır → donma/takılma yok. Örnek: <b>"bana 10 tane 30s video indir"</b> veya <b>"random karpuz indir"</b></span>
-        <div class="cmd-row">
-          <input id="commandInput" type="text" placeholder="bana 10 tane video indir..." />
-          <button id="btnRunCmd" class="btn-primary">Çalıştır</button>
-        </div>
-      </div>
-
-      <label>
-        Video Kayıt Kalitesi
-        <select id="resSelect">
-          <option value="720">720×1280 HD (Hızlı)</option>
-          <option value="1080" selected>1080×1920 Full HD Yüksek Bitrate</option>
-        </select>
-      </label>
-
-      <div class="row">
-        <button id="btnThumb4K" class="btn-subtle">📸 Sadece 4K Thumbnail İndir</button>
-        <button id="btnCopyPack" class="btn-subtle">📋 YouTube Başlık/Etiket Kopyala</button>
-      </div>
-
-      <textarea id="postPackPreview" readonly title="Otomatik üretilen YouTube Başlık & Etiket Önizlemesi"></textarea>
-
-      <h2>🛡️ Sıfır-RAM-Şişmesi İle Toplu (Batch) Kayıt</h2>
-      <div class="ram-box">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-          <span id="dirLabel" style="font-size:11.5px;color:#d6cec2;">💾 Klasör seçerseniz Chrome RAM'de biriktirmeden doğrudan diske yazar:</span>
-          <button id="btnPickDir" class="btn-safe" style="padding:6px 10px;font-size:11.5px;">📂 Hedef Klasör Seç</button>
-        </div>
-        <div class="row" style="align-items:end;">
-          <label>
-            Toplu Video Adedi
-            <input id="batchCountInput" type="number" min="1" max="50" value="10" />
-          </label>
-          <button id="btnBatch" class="btn-batch">🚀 Hepsini Ayrı Setle Kaydet</button>
-        </div>
-      </div>
-
-      <button id="btnCancel" class="btn-danger">⛔ Kaydı Durdur</button>
-
-      <div class="progress-outer">
-        <div id="progressBar" class="progress-inner"></div>
-      </div>
-      <div id="statusBox" class="status">Hazır. 8 sinema özelliği, 3D Binaural ses ve 0-RAM diske kayıt aktif.</div>
-
-      <div class="cli-note">
-        💻 <b>PC'de Tam Otomatik Kayıpsız CLI Render (Chrome Açmadan):</b><br/>
-        <code>cd template && npm run batch -- 10 30s</code> komutu her videoyu ayrı alt-işlemde (0 RAM birikmesiyle) MP4 + 4K PNG + YouTube TXT olarak <code>out/</code> klasörüne üretir.
+      <div class="transport">
+        <button id="btnPlay" class="btn-primary play">▶ Önizle</button>
+        <input id="scrubber" type="range" min="0" max="30" step="0.05" value="2.1" />
+        <span id="timeLabel" class="time">2.1s / 30s</span>
       </div>
     </div>
 
-    <div class="preview-wrap">
-      <canvas id="previewCanvas"></canvas>
-      <div class="scrubber-bar">
-        <button id="btnPlay" class="btn-primary" style="padding:8px 14px;">▶ Önizle (3D Sesli)</button>
-        <input id="scrubber" type="range" min="0" max="30" step="0.05" value="2.1" />
-        <span id="timeLabel" style="font-size:12px;min-width:86px;text-align:right;">2.1s / 30.0s</span>
+    <div class="controls">
+      <div class="tabs" role="tablist">
+        <button class="tab active" data-tab="food">🍉 Gıda</button>
+        <button class="tab" data-tab="look">🎬 Set</button>
+        <button class="tab" data-tab="fx">✨ Efekt</button>
+        <button class="tab" data-tab="export">⬇ Kayıt</button>
+        <button class="tab" data-tab="meta">📦 Meta</button>
+      </div>
+
+      <div class="tab-body">
+        <!-- ── FOOD ── -->
+        <div class="pane active" data-pane="food">
+          <div class="quick">
+            <button id="btnQuickRandom" class="btn-random">🎲 Rastgele Set</button>
+            <button id="btnQuickThumb" class="btn-subtle">📸 4K Görsel</button>
+            <button id="btnQuickSave" class="btn-primary">⬇ Videoyu Kaydet</button>
+          </div>
+          <label>
+            Doğranacak Gıda (21 gerçek CC0 tarama)
+            <select id="foodSelect"></select>
+          </label>
+          <div id="foodChips" class="food-chips"></div>
+          <div class="row">
+            <label>Süre & Turlar
+              <select id="durationSelect">
+                <option value="30s" selected>30sn (12 → 90 → 1500)</option>
+                <option value="40s">40sn (12 → 36 → 240 → 1500)</option>
+                <option value="60s">60sn (12 → 36 → 120 → 450 → 1500)</option>
+                <option value="80s">80sn (12 → 36 → 120 → 360 → 750 → 1500)</option>
+              </select>
+            </label>
+            <label>Bıçak
+              <select id="knifeSelect">
+                <option value="auto" selected>Otomatik (Sete göre)</option>
+                <option value="chef">Şef Bıçağı (Damascus)</option>
+                <option value="santoku">Japon Santoku</option>
+                <option value="yanagiba">Uzun Yanagiba</option>
+                <option value="cleaver">Kasap Satırı</option>
+                <option value="ceramic">Siyah Seramik</option>
+                <option value="nakiri">Nakiri (Kare Uç)</option>
+              </select>
+            </label>
+          </div>
+        </div>
+
+        <!-- ── SET / LOOK ── -->
+        <div class="pane" data-pane="look">
+          <div class="row">
+            <label>Sinema Seti No
+              <input id="videoNumInput" type="number" min="1" max="99999" value="1" />
+            </label>
+            <label>Marka Tabelası
+              <input id="brandInput" type="text" value="RainbowASMR001" />
+            </label>
+          </div>
+          <div class="card">
+            <div class="card-title">Görünüm</div>
+            <div class="toggles">
+              <label class="chk"><input id="chkCinemaCam" type="checkbox" checked /> 🎥 85mm Kamera</label>
+              <label class="chk"><input id="chkCinemaGrade" type="checkbox" checked /> 🎞️ Film Grain</label>
+              <label class="chk"><input id="chkChefProps" type="checkbox" checked /> 🧂 Şef Dekorları</label>
+              <label class="chk"><input id="chkShake" type="checkbox" checked /> 💥 Darbe Hissi</label>
+            </div>
+          </div>
+          <label>Video Kayıt Kalitesi
+            <select id="resSelect">
+              <option value="720">720×1280 HD (Hızlı)</option>
+              <option value="1080" selected>1080×1920 Full HD</option>
+            </select>
+          </label>
+        </div>
+
+        <!-- ── FX ── -->
+        <div class="pane" data-pane="fx">
+          <div class="card">
+            <div class="card-title">Sahne Efektleri</div>
+            <div class="toggles">
+              <label class="chk"><input id="chkHook" type="checkbox" checked /> ⚡ Final Hook</label>
+              <label class="chk"><input id="chkBulletTime" type="checkbox" checked /> ⏱️ Bullet-Time</label>
+              <label class="chk"><input id="chkSteam" type="checkbox" checked /> ♨️ Buhar/Sis</label>
+              <label class="chk"><input id="chkSparks" type="checkbox" checked /> 💦 Özsuyu</label>
+              <label class="chk"><input id="chkJuice" type="checkbox" checked /> 💧 Islak İz</label>
+              <label class="chk"><input id="chkResidue" type="checkbox" checked /> 🔪 Bıçak İzi</label>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-title">Ses</div>
+            <div class="toggles">
+              <label class="chk wide"><input id="chkBinaural" type="checkbox" checked /> 🎧 3D Binaural (kulaklık)</label>
+              <label class="chk wide"><input id="chkHoning" type="checkbox" /> ⚔️ Masat Bileme Sesi (kapalı önerilir)</label>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-title">Arayüz</div>
+            <div class="toggles">
+              <label class="chk"><input id="chkProgress" type="checkbox" checked /> 📏 İlerleme Barı</label>
+              <label class="chk"><input id="chkLevel" type="checkbox" checked /> 🏷️ ROUND Yazısı</label>
+              <label class="chk wide"><input id="chkEndCard" type="checkbox" /> 🏁 Kapanış Ekranı (kapalı = sonsuz döngü)</label>
+            </div>
+          </div>
+        </div>
+
+        <!-- ── EXPORT ── -->
+        <div class="pane" data-pane="export">
+          <div class="export-actions">
+            <button id="btnDownloadOne" class="btn-primary btn-block">⬇ Videoyu Kaydet (MP4 · 30 FPS)</button>
+            <div class="row">
+              <button id="btnThumb4K" class="btn-subtle">📸 4K Thumbnail</button>
+              <button id="btnPickDir" class="btn-safe">📂 Klasör Seç</button>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-title">Toplu Kayıt (0 RAM)</div>
+            <div class="row" style="align-items:end;">
+              <label>Adet
+                <input id="batchCountInput" type="number" min="1" max="50" value="10" />
+              </label>
+              <button id="btnBatch" class="btn-batch">🚀 Başlat</button>
+            </div>
+            <div id="dirLabel" class="note">💾 Klasör seçersen doğrudan diske yazar (RAM şişmesi yok).</div>
+          </div>
+          <div class="card">
+            <div class="card-title">Hızlı Komut</div>
+            <div class="row">
+              <input id="commandInput" type="text" placeholder="bana 10 tane 30s video indir" />
+              <button id="btnRunCmd" class="btn-primary">Çalıştır</button>
+            </div>
+            <div class="note">Örnek: <b>"random karpuz indir"</b> · <b>"10 tane 60s video"</b></div>
+          </div>
+          <button id="btnCancel" class="btn-danger btn-block">⛔ Kaydı Durdur</button>
+        </div>
+
+        <!-- ── META ── -->
+        <div class="pane" data-pane="meta">
+          <div class="row">
+            <button id="btnCopyPack" class="btn-subtle">📋 Başlık/Etiket Kopyala</button>
+            <label class="chk wide" style="background:transparent;border:none;padding:0;">
+              <input id="chkAutoPack" type="checkbox" checked /> 📦 4K PNG + Paket otomatik
+            </label>
+          </div>
+          <textarea id="postPackPreview" readonly placeholder="YouTube başlık & etiketleri burada görünür..."></textarea>
+          <div class="note">Not: canlıda da çalışır; tarayıcı izinlerine göre indirme klasöre veya indirilenlere gider.</div>
+        </div>
+      </div>
+
+      <div class="footer-bar">
+        <span id="statusBox" class="status">Hazır.</span>
+        <div class="progress-outer"><div id="progressBar" class="progress-inner"></div></div>
       </div>
     </div>
   </div>
-
   <script>${jsCode}</script>
 </body>
 </html>`;

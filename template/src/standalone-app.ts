@@ -1134,7 +1134,9 @@ function bootstrapUI() {
   const chkAutoPack = document.getElementById("chkAutoPack") as HTMLInputElement;
 
   const btnPlay = document.getElementById("btnPlay") as HTMLButtonElement;
-  const btnRandom = document.getElementById("btnRandom") as HTMLButtonElement;
+  const btnRandom = document.getElementById("btnRandomTop") as HTMLButtonElement;
+  const btnSaveTop = document.getElementById("btnSaveTop") as HTMLButtonElement;
+  const btnFullTop = document.getElementById("btnFullTop") as HTMLButtonElement;
   const btnDownloadOne = document.getElementById("btnDownloadOne") as HTMLButtonElement;
   const btnThumb4K = document.getElementById("btnThumb4K") as HTMLButtonElement;
   const btnCopyPack = document.getElementById("btnCopyPack") as HTMLButtonElement;
@@ -1910,6 +1912,54 @@ function bootstrapUI() {
 
   cmdInp.addEventListener("keydown", (e) => {
     if (e.key === "Enter") btnRunCmd.click();
+  });
+
+  // ── Compact tabbed UI controller (mobile-first) ───────────────────────────
+  // Auto-copy the YouTube title/description/hashtags whenever the set changes, so the
+  // "📦 Meta" tab is always ready (one less click on mobile).
+  const tabButtons = Array.from(document.querySelectorAll<HTMLButtonElement>(".tab"));
+  const panes = Array.from(document.querySelectorAll<HTMLElement>(".pane"));
+  function selectTab(name: string) {
+    for (const b of tabButtons) b.classList.toggle("active", b.dataset.tab === name);
+    for (const p of panes) p.classList.toggle("active", p.dataset.pane === name);
+    try { localStorage.setItem("asmr-tab", name); } catch { /* ignore */ }
+  }
+  for (const b of tabButtons) b.addEventListener("click", () => selectTab(b.dataset.tab || "food"));
+  try {
+    const saved = localStorage.getItem("asmr-tab");
+    if (saved && tabButtons.some((b) => b.dataset.tab === saved)) selectTab(saved);
+  } catch { /* ignore */ }
+
+  // Quick-action row (desktop): mirrors the header/tab buttons
+  const qRandom = document.getElementById("btnQuickRandom") as HTMLButtonElement | null;
+  const qThumb = document.getElementById("btnQuickThumb") as HTMLButtonElement | null;
+  const qSave = document.getElementById("btnQuickSave") as HTMLButtonElement | null;
+  qRandom?.addEventListener("click", () => btnRandom.click());
+  qThumb?.addEventListener("click", () => btnThumb4K.click());
+  qSave?.addEventListener("click", () => btnDownloadOne.click());
+
+  // Header shortcuts: save → export tab + download, fullscreen → expand preview
+  btnSaveTop.addEventListener("click", () => {
+    selectTab("export");
+    btnDownloadOne.click();
+  });
+  btnFullTop.addEventListener("click", () => {
+    if (document.fullscreenElement) void document.exitFullscreen();
+    else void document.documentElement.requestFullscreen?.().catch(() => {});
+  });
+
+  // Space = play/pause · ← → = frame step · R = random set
+  window.addEventListener("keydown", (e) => {
+    const t = e.target as HTMLElement | null;
+    if (t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) return;
+    if (e.code === "Space") { e.preventDefault(); btnPlay.click(); }
+    else if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+      e.preventDefault();
+      const step = (e.shiftKey ? 1 : 0.1) * (e.key === "ArrowRight" ? 1 : -1);
+      curTime = Math.max(0, Math.min(engine.timeline.total, curTime + step));
+      engine.renderAt(curTime);
+      updateTimeUI();
+    } else if (e.key.toLowerCase() === "r") btnRandom.click();
   });
 
   curTime = 2.1; // preview mid-slicing with hot steam, chef props & cinema lens grading visible immediately
