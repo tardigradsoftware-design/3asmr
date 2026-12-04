@@ -31,7 +31,6 @@
     "build:html": "node scripts/build-standalone.mjs",
     "typecheck": "tsc --noEmit",
     "preview": "npm run audio && remotion render src/index.ts CutsVideo out/preview.mp4 --scale=0.5 --gl=angle --timeout=240000 --codec=h264 --crf=20",
-    "build:pages": "node scripts/build-pages.mjs",
-    "deploy:cf": "npm run build:pages && npx --yes wrangler@3 pages deploy dist-pages --project-name rainbow-asmr-studio"
+    "build:pages": "node scripts/build-pages.mjs"
   }
 }

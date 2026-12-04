@@ -3,27 +3,22 @@
 Tek dosyalık WebGL stüdyosu **`RainbowASMR001-Studio.html`** — tarayıcıda çalışır, kurulum gerekmez.
 Gerçek CC0 fotogrametri gıda taramaları + binaural ASMR ses motoru içindedir.
 
-## 🌐 Yayın (Cloudflare Pages)
+## 🌐 Yayın (GitHub Pages — otomatik)
 
 Site statik HTML + `scans/` klasörüdür (57 MB'ın 54 MB'ı gerçek 3D tarama modelleri).
+
+`.github/workflows/deploy-pages.yml` her push'ta siteyi üretip GitHub Pages'e basar.
+İlk çalıştırmada Pages ayarı kendiliğinden açılır (`enablement: true`).
+
+**Adres:** `https://tardigradsoftware-design.github.io/3asmr/`
+
+Yerelde aynı çıktı:
 
 ```bash
 cd template
 npm ci
 npm run build:pages       # → template/dist-pages/  (index.html, assets/, scans/, _headers)
-npx wrangler@3 pages deploy dist-pages --project-name rainbow-asmr-studio
 ```
-
-veya tek komut: `npm run deploy:cf`
-
-Cloudflare Dashboard'dan Git ile yayınlamak istersen:
-
-| Ayar | Değer |
-| --- | --- |
-| Framework preset | None |
-| Build command | `cd template && npm ci && npm run build:pages` |
-| Build output directory | `template/dist-pages` |
-| Node version | 20 veya üzeri |
 
 > Not: Sayfa canlıda çalışır ama video **dışa aktarma** (MediaRecorder / dosya indirme) tarayıcı
 > izinleri ve donanıma bağlıdır; önizleme, tüm seçim alanları ve 4K thumbnail her yerde çalışır.

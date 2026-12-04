@@ -1,0 +1,61 @@
+name: Deploy static studio to GitHub Pages
+
+# Siteyi üretir ve GitHub Pages'e yayınlar (branch gerekmez, artifact ile çalışır).
+# Pages ilk çalıştırmada otomatik açılır (enablement: true).
+
+on:
+  push:
+    branches: [main, arena/29f81f77-3asmr]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: template/package-lock.json
+
+      - name: Install deps
+        working-directory: template
+        run: npm ci --no-audit --no-fund
+
+      - name: Typecheck
+        working-directory: template
+        run: npm run typecheck
+
+      - name: Build static publish folder
+        working-directory: template
+        run: npm run build:pages
+
+      - name: Configure Pages (creates the site on first run)
+        uses: actions/configure-pages@v5
+        with:
+          enablement: true
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: template/dist-pages
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
