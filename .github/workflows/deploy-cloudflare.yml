@@ -1,0 +1,48 @@
+name: Deploy to Cloudflare Pages
+
+# Her push'ta siteyi üretir ve Cloudflare Pages'e yayınlar.
+# Gerekli repo secret'ları (Settings → Secrets and variables → Actions):
+#   CLOUDFLARE_API_TOKEN   → Cloudflare Dashboard → My Profile → API Tokens →
+#                            "Edit Cloudflare Workers" / Pages yetkili token
+#   CLOUDFLARE_ACCOUNT_ID  → Cloudflare Dashboard → Workers & Pages → sağ kolon
+
+on:
+  push:
+    branches: [main, arena/29f81f77-3asmr]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  deployments: write
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    name: Build & deploy static studio
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: template/package-lock.json
+
+      - name: Install deps
+        working-directory: template
+        run: npm ci --no-audit --no-fund
+
+      - name: Typecheck
+        working-directory: template
+        run: npm run typecheck
+
+      - name: Build static publish folder
+        working-directory: template
+        run: npm run build:pages
+
+      - name: Publish to Cloudflare Pages
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy template/dist-pages --project-name=rainbow-asmr-studio --branch=${{ github.ref_name }}
