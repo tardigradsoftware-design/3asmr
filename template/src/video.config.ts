@@ -49,7 +49,7 @@ export const VIDEO: VideoConfig = {
     bladeResidue: true,
     chefProps: true,
     bulletTime: true,
-    honingIntro: true,
+    honingIntro: false,
     binauralAudio: true,
     cameraShake: true,
     rainbowSparks: true,

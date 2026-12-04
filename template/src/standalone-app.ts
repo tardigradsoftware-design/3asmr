@@ -39,6 +39,13 @@ import { knifePose, knifeSpeed } from "./engine/knifePath";
 import { buildStudioVariant, StudioVariant } from "./engine/studio";
 import { synthesizeBinauralASMR } from "./engine/audioSynth";
 import { generatePostPack, PostPack } from "./engine/postPack";
+import {
+  isFrameAccurateExportSupported,
+  createMp4Muxer,
+  pickVideoEncoderConfig,
+  pickAudioEncoderConfig,
+  encodeAudioInto,
+} from "./engine/exporter";
 import { partGeometry, makePartMaterial, makeCapMaterial, FoodUniforms } from "./scene/Food";
 import {
   loadRealStudioHDRI,
@@ -276,7 +283,7 @@ class ASMRStudioEngine {
     steamAndMist: true,
     bladeResidue: true,
     chefProps: true,
-    honingIntro: true,
+    honingIntro: false,
     binauralSpatial: true,
     rainbowSparks: true,
     juiceSplatter: true,
@@ -306,6 +313,8 @@ class ASMRStudioEngine {
   cubeIdx: number[] = [];
   pixelRatio = 1;
   cheapPreview = true;
+  stepped = false;
+  steppedFrame = 0;
   currentRoundIdx = -1;
   configSerial = 0;
   onAsyncAssetReady: (() => void) | null = null;
@@ -690,6 +699,18 @@ class ASMRStudioEngine {
     this.stageGroup.add(im);
   }
 
+  /** Frame-stepped export mode: one *distinct* video frame per rendered frame (no duplicates,
+   *  no frame-budget skips) → the recorded MP4 has a rock-solid constant frame rate. */
+  beginSteppedRender() {
+    this.stepped = true;
+    this.steppedFrame = 0;
+    this.currentRoundIdx = -1;
+  }
+
+  endSteppedRender() {
+    this.stepped = false;
+  }
+
   renderAt(t: number, opts?: { hideHUD?: boolean }) {
     const hideHUD = opts?.hideHUD === true;
     const W = this.outCanvas.width;
@@ -735,6 +756,7 @@ class ASMRStudioEngine {
       this.ensureRoundCubes(r.i);
       const geo = getRoundGeo(this.food, r, this.variant.seed);
       const done = cutsDone(r, simT, this.features.bulletTime, isFinalRound);
+      if (this.stepped) this.steppedFrame++;
       cuts = done[0] + done[1] + done[2];
       cubesStr = formatCount(geo.cum[done[2]], geo.approx);
       const cutProgress = cuts / Math.max(1, r.N);
@@ -875,7 +897,9 @@ class ASMRStudioEngine {
     } else {
       this.renderer.render(this.scene, this.camera);
     }
-    ctx.drawImage(this.glCanvas, 0, 0, W, H);
+    // 1:1 blit — fractional scaling made text/cubes shimmer in the recording
+    if (W === this.glCanvas.width && H === this.glCanvas.height) ctx.drawImage(this.glCanvas, 0, 0);
+    else ctx.drawImage(this.glCanvas, 0, 0, W, H);
 
     // Clean 4K Hero Thumbnail mode skips HUD overlays so cross-section is 100% unobstructed
     if (hideHUD) return;
@@ -1110,7 +1134,9 @@ function bootstrapUI() {
   const chkAutoPack = document.getElementById("chkAutoPack") as HTMLInputElement;
 
   const btnPlay = document.getElementById("btnPlay") as HTMLButtonElement;
-  const btnRandom = document.getElementById("btnRandom") as HTMLButtonElement;
+  const btnRandom = document.getElementById("btnRandomTop") as HTMLButtonElement;
+  const btnSaveTop = document.getElementById("btnSaveTop") as HTMLButtonElement;
+  const btnFullTop = document.getElementById("btnFullTop") as HTMLButtonElement;
   const btnDownloadOne = document.getElementById("btnDownloadOne") as HTMLButtonElement;
   const btnThumb4K = document.getElementById("btnThumb4K") as HTMLButtonElement;
   const btnCopyPack = document.getElementById("btnCopyPack") as HTMLButtonElement;
@@ -1448,11 +1474,148 @@ function bootstrapUI() {
 
   /** Streams MediaRecorder chunks directly to disk when `targetDir` is provided (0 MB RAM buildup!),
    *  or falls back cleanly to standard browser download with immediate buffer release. */
+  /** Frame-accurate export: every frame is rendered on demand at exactly 1/FPS and encoded
+   *  with WebCodecs into a CFR MP4 (perfect sync, zero stutter, no dropped frames). */
+  async function exportFrameAccurate(
+    jobLabel: string,
+    fileName: string,
+    targetDir: FSDirectoryHandle | null,
+  ): Promise<boolean> {
+    // Deterministic pixel ratio; step-engine state reset so any frame renders identically
+    engine.pixelRatio = 1;
+    engine.cheapPreview = false;
+    const fps = FPS;
+
+    if (targetDir) {
+      const fh = await targetDir.getFileHandle(`${fileName}.mp4`, { create: true });
+      const writable = (await fh.createWritable()) as unknown as FSWritableStream;
+      return runExport(jobLabel, fileName, writable, true);
+    }
+    return runExport(jobLabel, fileName, null, false);
+
+    async function runExport(
+      label: string,
+      fname: string,
+      fileStream: FSWritableStream | null,
+      toDisk: boolean,
+    ): Promise<boolean> {
+      const [vw, vh] = resSel.value === "1080" ? [1080, 1920] : [720, 1280];
+      engine.setResolution(vw, vh);
+      engine.beginSteppedRender();
+
+      const audioCtx = new AudioContext();
+      if (audioCtx.state === "suspended") await audioCtx.resume();
+      const chBuild = buildAudioForCurrent(48000);
+      const sampleRate = 48000;
+      void audioCtx.close();
+
+      const { muxer, finish } = createMp4Muxer({
+        width: vw,
+        height: vh,
+        fps,
+        sampleRate,
+        channels: 2,
+        fileStream,
+      });
+
+      // 1) Audio first (cheap, exact length) so the muxer knows the audio track up front
+      statusBox.textContent = `${label} — 🎧 Ses kodlanıyor (48 kHz AAC)...`;
+      const audioCfg = await pickAudioEncoderConfig(sampleRate, 2);
+      await encodeAudioInto(muxer, audioCfg, chBuild.L, chBuild.R, chBuild.totalSamples, sampleRate);
+
+      // 2) Video: explicit CFR frame loop
+      statusBox.textContent = `${label} — 🎞️ Kareler kodlanıyor...`;
+      const videoCfg = await pickVideoEncoderConfig(
+        vw,
+        vh,
+        fps,
+        resSel.value === "1080" ? 12_000_000 : 7_000_000,
+      );
+
+      let frames = 0;
+      let failed = false;
+      const encoder = new VideoEncoder({
+        output: (chunk, meta) => muxer.addVideoChunk(chunk, meta),
+        error: (e) => {
+          failed = true;
+          console.error("VideoEncoder error", e);
+        },
+      });
+      encoder.configure(videoCfg);
+
+      const totalSec = engine.timeline.total;
+      const totalFrames = Math.round(totalSec * fps);
+      const frameUs = 1_000_000 / fps;
+
+      for (let f = 0; f < totalFrames; f++) {
+        if (cancelRequested) break;
+        const t = f / fps;
+        engine.renderAt(t);
+        const frame = new VideoFrame(canvas, {
+          timestamp: Math.round(f * frameUs),
+          duration: Math.round(frameUs),
+        });
+        encoder.encode(frame, { keyFrame: f % (fps * 2) === 0 });
+        frame.close();
+
+        if (f % 6 === 0) {
+          const pct = (f / totalFrames) * 100;
+          progressBar.style.width = `${pct.toFixed(1)}%`;
+          statusBox.textContent = `${label} — ${toDisk ? "Diske Akıyor (0 RAM)" : "Kare kare kodlanıyor"}: ${f}/${totalFrames} kare (%${pct.toFixed(0)})`;
+          // let the UI breathe (and keep the GPU queue drained)
+          if (encoder.encodeQueueSize > 8) await new Promise((r) => setTimeout(r, 8));
+          else await new Promise((r) => requestAnimationFrame(() => r(null)));
+        }
+        if (failed) break;
+      }
+
+      statusBox.textContent = `${label} — 📦 MP4 tamamlanıyor...`;
+      await encoder.flush();
+      encoder.close();
+
+      muxer.finalize();
+
+      if (toDisk && fileStream) {
+        await fileStream.close();
+      } else {
+        const blob = finish();
+        if (blob) triggerBlobDownload(blob, `${fname}.mp4`);
+      }
+
+      frames = totalFrames;
+      console.log(`[export] ${frames} frames @ ${fps}fps → ${fname}.mp4`);
+
+      if (cancelRequested) {
+        progressBar.style.width = "0%";
+        return false;
+      }
+
+      engine.endSteppedRender();
+
+      statusBox.textContent = `${label} — 📸 4K Thumbnail & YouTube Paketi kaydediliyor...`;
+      await saveCompanionFiles(fname, targetDir);
+
+      engine.cheapPreview = true;
+      engine.setResolution(540, 960);
+      engine.renderAt(2.1);
+      return true;
+    }
+  }
+
   async function recordSingleVideo(
     jobLabel: string,
     fileName: string,
     targetDir: FSDirectoryHandle | null,
   ): Promise<boolean> {
+    // Preferred path: WebCodecs → real CFR MP4 with exact timestamps
+    if (isFrameAccurateExportSupported()) {
+      try {
+        return await exportFrameAccurate(jobLabel, fileName, targetDir);
+      } catch (err) {
+        console.warn("Frame-accurate export failed, falling back to MediaRecorder", err);
+        engine.currentRoundIdx = -1;
+      }
+    }
     const [w, h] = resSel.value === "1080" ? [1080, 1920] : [720, 1280];
     // Export keeps the full cinema grade (bloom + film pass) at native pixel ratio
     engine.cheapPreview = false;
@@ -1600,6 +1763,7 @@ function bootstrapUI() {
     applyConfig();
 
     const fname = `${engine.variant.brand}_Set${engine.variant.videoNumber}_${foodSel.value}_${durSel.value}`;
+    engine.currentRoundIdx = -1;
     const ok = await recordSingleVideo(`Set #${engine.variant.videoNumber} (${foodSel.value})`, fname, chosenDirHandle);
     progressBar.style.width = ok ? "100%" : "0%";
     statusBox.textContent = ok
@@ -1748,6 +1912,54 @@ function bootstrapUI() {
 
   cmdInp.addEventListener("keydown", (e) => {
     if (e.key === "Enter") btnRunCmd.click();
+  });
+
+  // ── Compact tabbed UI controller (mobile-first) ───────────────────────────
+  // Auto-copy the YouTube title/description/hashtags whenever the set changes, so the
+  // "📦 Meta" tab is always ready (one less click on mobile).
+  const tabButtons = Array.from(document.querySelectorAll<HTMLButtonElement>(".tab"));
+  const panes = Array.from(document.querySelectorAll<HTMLElement>(".pane"));
+  function selectTab(name: string) {
+    for (const b of tabButtons) b.classList.toggle("active", b.dataset.tab === name);
+    for (const p of panes) p.classList.toggle("active", p.dataset.pane === name);
+    try { localStorage.setItem("asmr-tab", name); } catch { /* ignore */ }
+  }
+  for (const b of tabButtons) b.addEventListener("click", () => selectTab(b.dataset.tab || "food"));
+  try {
+    const saved = localStorage.getItem("asmr-tab");
+    if (saved && tabButtons.some((b) => b.dataset.tab === saved)) selectTab(saved);
+  } catch { /* ignore */ }
+
+  // Quick-action row (desktop): mirrors the header/tab buttons
+  const qRandom = document.getElementById("btnQuickRandom") as HTMLButtonElement | null;
+  const qThumb = document.getElementById("btnQuickThumb") as HTMLButtonElement | null;
+  const qSave = document.getElementById("btnQuickSave") as HTMLButtonElement | null;
+  qRandom?.addEventListener("click", () => btnRandom.click());
+  qThumb?.addEventListener("click", () => btnThumb4K.click());
+  qSave?.addEventListener("click", () => btnDownloadOne.click());
+
+  // Header shortcuts: save → export tab + download, fullscreen → expand preview
+  btnSaveTop.addEventListener("click", () => {
+    selectTab("export");
+    btnDownloadOne.click();
+  });
+  btnFullTop.addEventListener("click", () => {
+    if (document.fullscreenElement) void document.exitFullscreen();
+    else void document.documentElement.requestFullscreen?.().catch(() => {});
+  });
+
+  // Space = play/pause · ← → = frame step · R = random set
+  window.addEventListener("keydown", (e) => {
+    const t = e.target as HTMLElement | null;
+    if (t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) return;
+    if (e.code === "Space") { e.preventDefault(); btnPlay.click(); }
+    else if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+      e.preventDefault();
+      const step = (e.shiftKey ? 1 : 0.1) * (e.key === "ArrowRight" ? 1 : -1);
+      curTime = Math.max(0, Math.min(engine.timeline.total, curTime + step));
+      engine.renderAt(curTime);
+      updateTimeUI();
+    } else if (e.key.toLowerCase() === "r") btnRandom.click();
   });
 
   curTime = 2.1; // preview mid-slicing with hot steam, chef props & cinema lens grading visible immediately

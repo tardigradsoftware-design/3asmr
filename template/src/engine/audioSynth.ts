@@ -129,20 +129,17 @@ export function synthesizeBinauralASMR(
   const noiseBurst = (dur: number) => Float32Array.from({ length: Math.round(dur * SR) }, noise);
 
   /** Authentic Chef Knife Honing Steel Scrape ("Shhhk-ping!") for opening ASMR signature */
-  function honingSteelScrape(dur = 0.34) {
+  /** Soft textile-leather strop on the steel: a short DRY swish, deliberately NO metallic ring
+   *  (that ringing overtone is what made every video sound like clanging steel). */
+  function honingSteelScrape(dur = 0.26) {
     const n = Math.round(dur * SR);
-    const scrape = bandpass(noiseBurst(dur), (i) => 2600 + 4200 * (i / n), 3.2);
+    // low-mid band noise sweep = cloth/leather friction, not metal
+    const scrape = bandpass(noiseBurst(dur), (i) => 700 + 1100 * (i / n), 1.5);
     const out = new Float32Array(n);
     for (let i = 0; i < n; i++) {
-      const t = i / SR;
       const u = i / n;
-      const e = Math.sin(Math.PI * u) ** 0.85 * Math.exp(-u * 1.4);
-      // High-carbon steel modal harmonics (~2.44 kHz, ~3.89 kHz, ~5.62 kHz)
-      const ring =
-        Math.sin(2 * Math.PI * (2440 + u * 180) * t) * 0.14 +
-        Math.sin(2 * Math.PI * (3890 + u * 240) * t) * 0.09 +
-        Math.sin(2 * Math.PI * 5620 * t) * 0.05;
-      out[i] = scrape[i] * e * 1.45 + ring * Math.exp(-t / 0.14);
+      const e = Math.sin(Math.PI * u) ** 1.2;
+      out[i] = scrape[i] * e * 0.85;
     }
     return out;
   }
@@ -168,16 +165,22 @@ export function synthesizeBinauralASMR(
     for (let g = 0; g < grains; g++) {
       const at = Math.floor(Math.pow(rand(), 1.6) * n * 0.8);
       const len = Math.round((0.0015 + rand() * 0.004) * SR);
-      const fc = mat === "soft" ? 500 + rand() * 900 : mat === "crisp" ? 3500 + rand() * 4500 : 1800 + rand() * 4200;
+      const fc = mat === "soft" ? 380 + rand() * 620 : mat === "crisp" ? 2100 + rand() * 2500 : 1000 + rand() * 1800;
       const gr = bandpass(noiseBurst(len / SR), fc, 1.4);
       const e = env(len, len / SR / 3, 0.0002);
       const amp = (0.35 + rand() * 0.65) * (1 - at / n);
-      for (let i = 0; i < len && at + i < n; i++) out[at + i] += gr[i] * e[i] * amp;
+      for (let i = 0; i < len && at + i < n; i++) out[at + i] += gr[i] * e[i] * amp * 1.5;
+    }
+    if (mat === "crisp") {
+      // Airy outer-shell crackle (band-limited, no hiss)
+      const air = bandpass(noiseBurst(dur * 0.6), 5200 + rand() * 1200, 0.7);
+      const ae = env(air.length, dur / 12, 0.001);
+      for (let i = 0; i < air.length; i++) out[i] += air[i] * ae[i] * 0.5;
     }
     if (mat === "soft" || mat === "juicy") {
       const sq = lowpass(noiseBurst(dur), mat === "soft" ? 700 : 1450);
       const e = env(n, dur / 4, 0.004);
-      for (let i = 0; i < n; i++) out[i] += sq[i] * e[i] * (mat === "soft" ? 2.2 : 1.45);
+      for (let i = 0; i < n; i++) out[i] += sq[i] * e[i] * (mat === "soft" ? 1.05 : 0.8);
     }
     return out;
   }
@@ -193,15 +196,18 @@ export function synthesizeBinauralASMR(
       ph += (2 * Math.PI * f) / SR;
       out[i] += Math.sin(ph) * Math.exp(-t / 0.045) * 0.92 * heavy;
     }
-    const kn = bandpass(noiseBurst(dur), 880 + rand() * 320, 1.1);
-    const ke = env(n, 0.018);
-    for (let i = 0; i < n; i++) out[i] += kn[i] * ke[i] * 1.6;
-    const d = 1 + (rand() - 0.5) * 0.04;
+    const kn = bandpass(noiseBurst(dur), 480 + rand() * 200, 0.9);
+    const ke = env(n, 0.014);
+    for (let i = 0; i < n; i++) out[i] += kn[i] * ke[i] * 1.7;
+    // Wet, damped food crack: heavily decaying low-Q thump instead of ringing steel modes
+    const d = 1 + (rand() - 0.5) * 0.05;
     for (let i = 0; i < n; i++) {
       const t = i / SR;
-      out[i] += (Math.sin(2 * Math.PI * 1190 * d * t) * 0.11 + Math.sin(2 * Math.PI * 1595 * d * t) * 0.08) * Math.exp(-t / 0.09);
+      out[i] +=
+        Math.sin(2 * Math.PI * 176 * d * t) * 0.16 * Math.exp(-t / 0.026) +
+        Math.sin(2 * Math.PI * 312 * d * t) * 0.13 * Math.exp(-t / 0.020);
     }
-    for (let i = 0; i < 40; i++) out[i] += noise() * (1 - i / 40) * 0.5;
+    for (let i = 0; i < 40; i++) out[i] += noise() * (1 - i / 40) * 0.35;
     const c = crunch(0.12);
     for (let i = 0; i < c.length && i + 30 < n; i++) out[i + 30] += c[i] * 1.32;
     return out;
@@ -209,7 +215,7 @@ export function synthesizeBinauralASMR(
 
   function swish(dur: number) {
     const n = Math.round(dur * SR);
-    const sw = bandpass(noiseBurst(dur), (i) => 1600 + 3200 * (i / n), 0.9);
+    const sw = bandpass(noiseBurst(dur), (i) => 900 + 1900 * (i / n), 0.8);
     const out = new Float32Array(n);
     for (let i = 0; i < n; i++) out[i] = sw[i] * Math.sin((Math.PI * i) / n) ** 1.5 * 0.9;
     const c = crunch(dur * 0.6);
@@ -224,10 +230,10 @@ export function synthesizeBinauralASMR(
     for (let k = 0; k < count; k++) {
       const at = Math.floor(Math.pow(rand(), 0.7) * spread * SR);
       const len = Math.round(0.006 * SR);
-      const g = bandpass(noiseBurst(0.006), 900 + rand() * 2600, 1.6);
+      const g = bandpass(noiseBurst(0.006), 550 + rand() * 1400, 1.4);
       const e = env(len, 0.0018, 0.0002);
       const a = 0.25 + rand() * 0.5;
-      for (let i = 0; i < len && at + i < n; i++) out[at + i] += g[i] * e[i] * a;
+      for (let i = 0; i < len && at + i < n; i++) out[at + i] += g[i] * e[i] * a * 1.8;
     }
     return out;
   }
@@ -256,7 +262,7 @@ export function synthesizeBinauralASMR(
 
   // Signature Chef Honing Steel "Shhhk!" at 0:00 (sweeping across ears)
   if (opts.honingIntro) {
-    addBinaural(0.01, honingSteelScrape(0.32), 0.48, -0.35);
+    addBinaural(0.01, honingSteelScrape(0.26), 0.34, -0.35);
   }
 
   // Teaser hook: ONE clearly separated, punchy hit per ~0.11s (never a wall of overlapping chops)
@@ -265,7 +271,7 @@ export function synthesizeBinauralASMR(
     const HOOK_STEP = 0.105;
     for (let t = startT, k = 0; t < tl.hookLen - 0.18; t += HOOK_STEP, k++) {
       const sweepPan = ((t / tl.hookLen) - 0.5) * 0.7;
-      addBinaural(t, chop(0.8), 0.42 + rand() * 0.1, sweepPan);
+      addBinaural(t, chop(0.7), 0.38 + rand() * 0.1, sweepPan);
       if (k % 2 === 1) addBinaural(t + 0.045, patter(4, 0.07), 0.2, (rand() - 0.5) * 0.6);
     }
     addBinaural(tl.hookLen - 0.20, softAirWhoosh(0.22), 0.4, 0);
@@ -277,7 +283,7 @@ export function synthesizeBinauralASMR(
 
     // Subtle deep impact drop when the final round enters Bullet-Time slow-motion!
     if (opts.bulletTime && r.i === tl.rounds.length - 1) {
-      addBinaural(r.axisStart[2] - 0.02, subDrop(0.42), 0.42, 0);
+      addBinaural(r.axisStart[2] - 0.02, subDrop(0.42), 0.3, 0);
     }
 
     for (const c of r.cuts) {
@@ -320,6 +326,60 @@ export function synthesizeBinauralASMR(
   }
 
   const totalSamples = Math.round(tl.total * SR);
+
+  // ── Quiet kitchen room tone under everything: a real studio never sounds dead/digital,
+  //    and this glue stops isolated hits from reading as "clanging steel".
+  {
+    let b0 = 0, b1 = 0, b2 = 0;
+    let prevL = 0, hpL = 0, prevR = 0, hpR = 0;
+    const hpA = Math.exp((-2 * Math.PI * 130) / SR);
+    for (let i = 0; i < totalSamples; i++) {
+      const w = noise();
+      // cheap pink-ish shaping (3 tapped one-pole lowpasses)
+      b0 = 0.99765 * b0 + w * 0.0990460;
+      b1 = 0.96300 * b1 + w * 0.2965164;
+      b2 = 0.57000 * b2 + w * 1.0526913;
+      const pink = (b0 + b1 + b2 + w * 0.1848) * 0.055;
+      hpL = hpA * (hpL + pink - prevL); prevL = pink;
+      hpR = hpA * (hpR + pink * 0.94 - prevR); prevR = pink * 0.94;
+      // slow breathing so the bed feels alive, never static
+      const breathe = 0.75 + 0.25 * Math.sin((2 * Math.PI * i) / (SR * 7.3));
+      L[i] += hpL * 0.020 * breathe;
+      R[i] += hpR * 0.020 * breathe;
+    }
+  }
+
+  // ── Warm close-mic voicing (this is what stops the "clanging steel" character)
+  //  1) 12 dB/oct lowpass at 4.8 kHz  → removes metallic sizzle/hiss
+  //  2) gentle low-shelf lift at 180 Hz → chewy, tangible body
+  {
+    const cutOnce = (buf: Float32Array) => {
+      const w = (2 * Math.PI * 9000) / SR;
+      const cosw = Math.cos(w), sinw = Math.sin(w);
+      const q = 0.82;
+      const alpha = sinw / (2 * q);
+      const a0 = 1 + alpha;
+      const b0 = (1 - cosw) / 2 / a0, b1 = (1 - cosw) / a0, b2 = b0;
+      const a1 = (-2 * cosw) / a0, a2 = (1 - alpha) / a0;
+      let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+      for (let i = 0; i < buf.length; i++) {
+        const x = buf[i];
+        const y = b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2;
+        x2 = x1; x1 = x; y2 = y1; y1 = y; buf[i] = y;
+      }
+    };
+    cutOnce(L);
+    cutOnce(R);
+
+    const a = Math.exp((-2 * Math.PI * 180) / SR);
+    let pl = 0, pr = 0;
+    for (let i = 0; i < L.length; i++) {
+      pl = (1 - a) * L[i] + a * pl;
+      pr = (1 - a) * R[i] + a * pr;
+      L[i] += pl * 0.14;
+      R[i] += pr * 0.14;
+    }
+  }
   let maxVal = 1e-4;
   for (let i = 0; i < totalSamples; i += 8) {
     const v = Math.max(Math.abs(L[i]), Math.abs(R[i]));
