@@ -30,6 +30,7 @@ import {
   resolveSimTime,
   computeCinemaCamera,
   impactPulse,
+  loopBlend,
   getThumbnailTime,
   CHIP_START,
   CHIP_GAP,
@@ -274,6 +275,7 @@ class ASMRStudioEngine {
   foodB!: ReturnType<typeof foodBounds>;
   juiceColorHex = "#c8232c";
   durationKey: DurationKey = "30s";
+  customSlices: number | undefined = undefined;
   features: FeatureFlags = {
     teaserHook: true,
     cameraShake: true,
@@ -312,6 +314,8 @@ class ASMRStudioEngine {
   cubesMesh: THREE.InstancedMesh | null = null;
   cubeIdx: number[] = [];
   pixelRatio = 1;
+  /** First frame of the loop, cached so the final frames can dissolve back into it. */
+  loopStartFrame: ImageData | null = null;
   cheapPreview = true;
   stepped = false;
   steppedFrame = 0;
@@ -399,6 +403,8 @@ class ASMRStudioEngine {
     brand: string;
     foodKey: FoodKey;
     durationKey: DurationKey;
+    /** Short mode: cut into exactly this many slices in one round */
+    customSlices?: number;
     knifeOverride?: KnifeKey;
     features: FeatureFlags;
   }): Promise<void> {
@@ -411,10 +417,13 @@ class ASMRStudioEngine {
     this.juiceColorHex = pickJuiceColor(this.food);
     this.durationKey = opts.durationKey;
     this.features = { ...opts.features };
+    this.customSlices = opts.customSlices;
     this.timeline = buildTimeline(opts.durationKey, {
       teaserHook: this.features.teaserHook,
       endCard: this.features.endCard,
       bulletTime: this.features.bulletTime,
+      customSlices: opts.customSlices,
+      singleRound: opts.customSlices,
     });
     this.currentRoundIdx = -1;
 
@@ -705,14 +714,43 @@ class ASMRStudioEngine {
     this.stepped = true;
     this.steppedFrame = 0;
     this.currentRoundIdx = -1;
+    // cache frame 0 (HUD-free) for the seamless-loop dissolve
+    const prevCheap = this.cheapPreview;
+    this.renderAt(0, { hideHUD: true });
+    try {
+      this.loopStartFrame = this.outCtx.getImageData(0, 0, this.outCanvas.width, this.outCanvas.height);
+    } catch {
+      this.loopStartFrame = null;
+    }
+    this.renderAt(0);
+    this.cheapPreview = prevCheap;
   }
 
   endSteppedRender() {
     this.stepped = false;
   }
 
-  renderAt(t: number, opts?: { hideHUD?: boolean }) {
+  renderAt(t: number, opts?: { hideHUD?: boolean; captureLoopFrame?: boolean }) {
     const hideHUD = opts?.hideHUD === true;
+
+    // ── Seamless loop: dissolve the last 0.45 s back into the very first frame so the
+    //    video wraps cleanly instead of visibly "sticking" on the last frame.
+    const blend = this.timeline.end > 0 ? 0 : loopBlend(this.timeline, t);
+    if (blend > 0.001 && this.loopStartFrame && !hideHUD) {
+      this.renderAt(t, { ...opts, hideHUD: true });
+      const ctxB = this.outCtx;
+      const Wb = this.outCanvas.width;
+      const Hb = this.outCanvas.height;
+      const tmp = document.createElement("canvas");
+      tmp.width = Wb;
+      tmp.height = Hb;
+      tmp.getContext("2d")!.putImageData(this.loopStartFrame, 0, 0);
+      ctxB.save();
+      ctxB.globalAlpha = Math.min(1, blend);
+      ctxB.drawImage(tmp, 0, 0);
+      ctxB.restore();
+      return;
+    }
     const W = this.outCanvas.width;
     const H = this.outCanvas.height;
     const scale = W / 1080;
@@ -725,7 +763,7 @@ class ASMRStudioEngine {
       return;
     }
 
-    const { simT, inHook, inBulletTime, rewindFlash, loopZoom } = resolveSimTime(this.timeline, t);
+    const { simT, inHook, inBulletTime, loopZoom } = resolveSimTime(this.timeline, t);
     const r = roundAt(this.timeline, simT);
     const pulse = impactPulse(r, simT);
 
@@ -991,10 +1029,8 @@ class ASMRStudioEngine {
     ctx.restore();
 
     // Clean Dark Cinema Shutter Dissolve between 1.5s Teaser Hook and Round 1
-    if (rewindFlash > 0.01) {
-      ctx.fillStyle = `rgba(12, 10, 9, ${0.88 * rewindFlash})`;
-      ctx.fillRect(0, 0, W, H);
-    }
+    // (The old 88% black "rewind" curtain made the screen look like it switched off
+    //  during the hook; the loop is now carried by a short crossfade instead.)
   }
 
   /** Renders a crisp 2160x3840 (4K) Hero Cross-Section Thumbnail Blob */
@@ -1109,6 +1145,10 @@ function bootstrapUI() {
 
   const foodSel = document.getElementById("foodSelect") as HTMLSelectElement;
   const durSel = document.getElementById("durationSelect") as HTMLSelectElement;
+  const shortToggle = document.getElementById("chkShortMode") as HTMLInputElement;
+  const sliceSel = document.getElementById("slicePresetSelect") as HTMLSelectElement;
+  const sliceCustom = document.getElementById("sliceCustomInput") as HTMLInputElement;
+  const sliceInfo = document.getElementById("sliceInfoLabel") as HTMLElement | null;
   const knifeSel = document.getElementById("knifeSelect") as HTMLSelectElement;
   const brandInp = document.getElementById("brandInput") as HTMLInputElement;
   const vidNumInp = document.getElementById("videoNumInput") as HTMLInputElement;
@@ -1232,6 +1272,8 @@ function bootstrapUI() {
         bulletTime: engine.features.bulletTime,
         honingIntro: engine.features.honingIntro,
         binauralSpatial: engine.features.binauralSpatial,
+        customSlices: engine.customSlices,
+        singleRound: engine.customSlices,
       },
       sampleRate,
     );
@@ -1265,7 +1307,7 @@ function bootstrapUI() {
   function startPreviewAudio(offsetSec: number) {
     stopPreviewAudio();
     const ctx = ensurePreviewChain();
-    const key = `${engine.durationKey}|${foodSel.value}|${engine.variant.seed}|${engine.features.teaserHook}|${engine.features.endCard}|${engine.features.bulletTime}|${engine.features.honingIntro}|${engine.features.binauralSpatial}|${engine.features.chefProps}`;
+    const key = `${engine.durationKey}|${engine.customSlices ?? 0}|${foodSel.value}|${engine.variant.seed}|${engine.features.teaserHook}|${engine.features.endCard}|${engine.features.bulletTime}|${engine.features.honingIntro}|${engine.features.binauralSpatial}|${engine.features.chefProps}`;
     if (!previewBuf || previewBufKey !== key) {
       const ch = buildAudioForCurrent(ctx.sampleRate);
       previewBuf = ctx.createBuffer(2, ch.totalSamples, ch.sampleRate);
@@ -1290,18 +1332,44 @@ function bootstrapUI() {
     }
   };
 
+  /** 0 = "use the duration preset", otherwise the exact slice count for a single-round short. */
+  function readSliceCount(): number | undefined {
+    if (!shortToggle?.checked) return undefined;
+    if (sliceSel.value === "custom") {
+      const n = Math.round(parseFloat(sliceCustom.value || "0"));
+      if (Number.isFinite(n) && n >= 3 && n <= 4000) return n;
+      return 64;
+    }
+    const n = parseInt(sliceSel.value, 10);
+    return Number.isFinite(n) && n > 0 ? n : 64;
+  }
+
+  function updateSliceInfo(sliceCount?: number) {
+    if (!sliceInfo) return;
+    const t = engine.timeline.total;
+    const lbl = sliceCount ? `${sliceCount} dilim · tek tur` : `${engine.timeline.rounds.length} tur`;
+    sliceInfo.textContent = `⏱️ ${t.toFixed(1)} sn · ${lbl} · ${Math.round(t * FPS)} kare @ ${FPS}fps`;
+    sliceInfo.style.color = "#a89f93";
+  }
+
   function applyConfig(): Promise<void> {
     stopPreviewAudio();
     syncActiveFoodChip();
     const knifeVal = knifeSel.value === "auto" ? undefined : (knifeSel.value as KnifeKey);
+    const sliceCount = readSliceCount();
     const readyPromise = engine.configure({
       videoNumber: parseInt(vidNumInp.value || "1", 10) || 1,
       brand: brandInp.value.trim() || "RainbowASMR001",
       foodKey: foodSel.value as FoodKey,
-      durationKey: durSel.value as DurationKey,
+      durationKey: sliceCount ? "custom" : (durSel.value as DurationKey),
+      customSlices: sliceCount,
       knifeOverride: knifeVal,
       features: readFeatures(),
     });
+    updateSliceInfo(sliceCount);
+    // The duration presets are irrelevant while a slice count drives the timeline
+    durSel.disabled = !!sliceCount;
+    if (sliceInfo) sliceInfo.style.opacity = sliceCount ? "1" : "0.75";
     scrubber.max = engine.timeline.total.toFixed(2);
     if (curTime > engine.timeline.total) curTime = 0;
 
@@ -1376,6 +1444,13 @@ function bootstrapUI() {
     updateTimeUI();
     if (isPlaying) startPreviewAudio(curTime);
   });
+
+  for (const el of [shortToggle, sliceSel, sliceCustom]) {
+    el?.addEventListener("change", () => applyConfig());
+    el?.addEventListener("input", () => {
+      if (el === sliceSel && sliceSel.value !== "custom") applyConfig();
+    });
+  }
 
   const allToggleEls = [
     foodSel, durSel, knifeSel, brandInp, vidNumInp,
@@ -1476,6 +1551,7 @@ function bootstrapUI() {
    *  or falls back cleanly to standard browser download with immediate buffer release. */
   /** Frame-accurate export: every frame is rendered on demand at exactly 1/FPS and encoded
    *  with WebCodecs into a CFR MP4 (perfect sync, zero stutter, no dropped frames). */
+  /** Short/custom mode is the user choosing an EXACT slice count → one single round. */
   async function exportFrameAccurate(
     jobLabel: string,
     fileName: string,
@@ -1597,7 +1673,7 @@ function bootstrapUI() {
 
       engine.cheapPreview = true;
       engine.setResolution(540, 960);
-      engine.renderAt(2.1);
+      engine.renderAt(Math.min(2.1, engine.timeline.total * 0.5));
       return true;
     }
   }
@@ -1607,7 +1683,9 @@ function bootstrapUI() {
     fileName: string,
     targetDir: FSDirectoryHandle | null,
   ): Promise<boolean> {
-    // Preferred path: WebCodecs → real CFR MP4 with exact timestamps
+    // Preferred path: WebCodecs → real CFR MP4 with exact timestamps + trimmable audio.
+    // Browsers without WebCodecs still get the legacy recorder (with the same short/custom
+    // timeline, just without the frame-exact guarantee).
     if (isFrameAccurateExportSupported()) {
       try {
         return await exportFrameAccurate(jobLabel, fileName, targetDir);
@@ -1762,7 +1840,8 @@ function bootstrapUI() {
     setControlsDisabled(true);
     applyConfig();
 
-    const fname = `${engine.variant.brand}_Set${engine.variant.videoNumber}_${foodSel.value}_${durSel.value}`;
+    const modeTag = engine.customSlices ? `short${engine.customSlices}` : durSel.value;
+    const fname = `${engine.variant.brand}_Set${engine.variant.videoNumber}_${foodSel.value}_${modeTag}`;
     engine.currentRoundIdx = -1;
     const ok = await recordSingleVideo(`Set #${engine.variant.videoNumber} (${foodSel.value})`, fname, chosenDirHandle);
     progressBar.style.width = ok ? "100%" : "0%";
@@ -1815,7 +1894,8 @@ function bootstrapUI() {
       knifeSel.value = "auto";
       applyConfig();
 
-      const folderName = `${engine.variant.brand}_Set${String(vNum).padStart(3, "0")}_${fk}_${durSel.value}`;
+      const modeTag = engine.customSlices ? `short${engine.customSlices}` : durSel.value;
+      const folderName = `${engine.variant.brand}_Set${String(vNum).padStart(3, "0")}_${fk}_${modeTag}`;
       let itemDir = chosenDirHandle;
       if (chosenDirHandle) {
         try {

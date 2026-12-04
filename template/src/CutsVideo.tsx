@@ -31,6 +31,8 @@ import { EndCard } from "./overlay/EndCard";
 export type CutsVideoProps = {
   food?: FoodKey;
   duration?: DurationKey;
+  /** Short mode: exactly this many slices, single round (e.g. 64) */
+  customSlices?: number;
   videoNumber?: number;
   brand?: string;
   knife?: "auto" | KnifeKey;
@@ -278,8 +280,9 @@ export const CutsVideo: React.FC<CutsVideoProps> = (props) => {
         teaserHook: cfg.features.teaserHook,
         endCard: cfg.endCard.show,
         bulletTime: cfg.features.bulletTime,
+        customSlices: props.customSlices,
       }),
-    [cfg.duration, cfg.features.teaserHook, cfg.endCard.show, cfg.features.bulletTime],
+    [cfg.duration, cfg.features.teaserHook, cfg.endCard.show, cfg.features.bulletTime, props.customSlices],
   );
 
   const { theme } = variant;

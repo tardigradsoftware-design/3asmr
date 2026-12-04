@@ -11,14 +11,43 @@ export const HOOK_LEN = 1.5;
 export const CHIP_START = 0.55;
 export const CHIP_GAP = 0.18;
 
-export type DurationKey = "30s" | "40s" | "60s" | "80s";
+export type DurationKey =
+  | "30s"
+  | "40s"
+  | "60s"
+  | "80s"
+  // ── Short / custom "cut count" modes (choose exactly how many slices you want) ──
+  | "single12"
+  | "single24"
+  | "single36"
+  | "single64"
+  | "single90"
+  | "single120"
+  // ── Custom: user picked a slice count in the studio UI ──
+  | "custom";
 
 export const DURATIONS: Record<DurationKey, { rounds: number[]; lengths: number[] }> = {
   "30s": { rounds: [12, 90, 1500], lengths: [7.5, 9.5, 11.5] },
   "40s": { rounds: [12, 36, 240, 1500], lengths: [7.0, 8.5, 10.5, 12.5] },
   "60s": { rounds: [12, 36, 120, 450, 1500], lengths: [7.5, 10.0, 11.5, 13.5, 16.0] },
   "80s": { rounds: [12, 36, 120, 360, 750, 1500], lengths: [8.0, 11.0, 12.5, 14.0, 15.5, 17.5] },
+  // One round only → a punchy, self-contained short.
+  single12: { rounds: [12], lengths: [6.0] },
+  single24: { rounds: [24], lengths: [6.5] },
+  single36: { rounds: [36], lengths: [7.0] },
+  single64: { rounds: [64], lengths: [8.0] },
+  single90: { rounds: [90], lengths: [9.0] },
+  single120: { rounds: [120], lengths: [10.0] },
+  custom: { rounds: [12], lengths: [6.0] }, // replaced at build time by opts.customSlices
 };
+
+/** Slice-count presets offered in the studio UI ("kaç dilim?") */
+export const SLICE_PRESETS = [12, 24, 36, 64, 90, 120, 240, 450, 750, 1500];
+
+/** Is this duration a single-round short? (no hook by default, directly shareable) */
+export function isShortDuration(k: DurationKey): boolean {
+  return k.startsWith("single") || k === "custom";
+}
 
 export const PHASES = { a1: 0.26, h1: 0.05, a2: 0.24, h2: 0.05, a3: 0.33, tail: 0.07 };
 
@@ -54,14 +83,41 @@ export type TimelineOptions = {
   teaserHook?: boolean;
   endCard?: boolean;
   bulletTime?: boolean;
+  /** Slice count for the `custom` duration key (e.g. 64 → "cut into 64 slices") */
+  customSlices?: number;
+  /** Force exactly one round at this slice count (short mode) */
+  singleRound?: number;
+  /** Seamless loop: fade the last frames back into frame 0 instead of hard-cutting */
+  seamlessLoop?: boolean;
 };
 
 export function buildTimeline(
   duration: DurationKey,
   opts: TimelineOptions = { teaserHook: true, endCard: false, bulletTime: true },
 ) {
-  const d = DURATIONS[duration];
-  const hookLen = opts.teaserHook !== false ? HOOK_LEN : 0;
+  const singleSlices = opts.singleRound ?? (isShortDuration(duration) ? opts.customSlices : undefined);
+  const single = typeof singleSlices === "number" && singleSlices > 0;
+  // Shorts run their chosen slice count as ONE round: no hook jump, no wasted seconds.
+  const d = single
+    ? {
+        rounds: [Math.max(3, Math.round(singleSlices as number))],
+        lengths: [
+          (() => {
+            const n = singleSlices as number;
+            if (n <= 12) return 4.0;
+            if (n <= 24) return 5.0;
+            if (n <= 36) return 5.5;
+            if (n <= 64) return 6.5;
+            if (n <= 90) return 7.5;
+            if (n <= 120) return 8.5;
+            if (n <= 240) return 9.0;
+            return 10.5;
+          })(),
+        ],
+      }
+    : DURATIONS[duration];
+  // Shorts are self-contained: no teaser hook unless explicitly asked for.
+  const hookLen = opts.teaserHook !== false && !single ? HOOK_LEN : 0;
   const endLen = opts.endCard ? 3.5 : 0;
   const bulletTime = opts.bulletTime !== false;
 
@@ -142,6 +198,29 @@ function bulletProgress(normTime: number): number {
 
 export type Timeline = ReturnType<typeof buildTimeline>;
 
+/** Length of the seamless-loop crossfade at the very end of a looping video. */
+export const LOOP_BLEND = 0.45;
+
+/** 0 → 1 ramp over the final LOOP_BLEND seconds (0 when the end-card is used). */
+export function loopBlend(tl: Timeline, t: number): number {
+  if (tl.end > 0) return 0;
+  const rem = tl.total - t;
+  if (rem >= LOOP_BLEND || rem < 0) return 0;
+  return smooth(1 - rem / LOOP_BLEND);
+}
+
+/**
+ * Endpoint ramp used for seamless looping. When the video ends mid-shot, the picture is
+ * eased back to the *exact* opening state so frame N-1 → frame 0 is invisible.
+ * Returns 0..1 (0 = untouched mid-video, 1 = fully back at the opening look).
+ */
+export function loopRamp(tl: Timeline, t: number): number {
+  if (tl.end > 0) return 0;
+  const rem = tl.total - t;
+  if (rem >= LOOP_BLEND || rem < 0) return 0;
+  return smooth(1 - rem / LOOP_BLEND);
+}
+
 export function resolveSimTime(tl: Timeline, t: number): {
   simT: number;
   inHook: boolean;
@@ -161,13 +240,23 @@ export function resolveSimTime(tl: Timeline, t: number): {
   const afterHook = t - tl.hookLen;
   const fadeOutFlash = tl.hookLen > 0 && afterHook < 0.16 ? 1 - afterHook / 0.16 : 0;
 
-  let loopZoom = 0;
-  if (tl.end === 0 && tl.hookLen > 0) {
-    const rem = tl.total - t;
-    if (rem < 0.48 && rem >= 0) {
-      loopZoom = 0.13 * smooth(1 - rem / 0.48);
-    }
+  // Seamless loop: over the final LOOP_BLEND seconds slide the playhead back to the opening
+  // moment, so the closing frame matches frame 0 instead of freezing on the last cut.
+  const ramp = loopRamp(tl, t);
+  if (ramp > 0) {
+    // ramp 0 → 1 exactly reaches the opening frame's simT (hook start when a hook exists)
+    const target = tl.hookLen > 0 ? tl.hookSampleStart : 0;
+    return {
+      simT: t * (1 - ramp) + target * ramp,
+      inHook: true, // use the opening camera/lighting state so the seam is invisible
+      inBulletTime: false,
+      hookProgress: 0,
+      rewindFlash: 0,
+      loopZoom: 0.13 * ramp, // same 0.13 the hook starts with
+    };
   }
+
+  const loopZoom = 0; // loop framing handled by loopRamp() above
 
   // Detect if we are in the slow-motion Bullet-Time Money Shot window (first 38% of Final Round Axis 3)
   const lastR = tl.rounds[tl.rounds.length - 1];
