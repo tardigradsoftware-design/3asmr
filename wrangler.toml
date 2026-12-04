@@ -1,0 +1,14 @@
+# Cloudflare Pages — otomatik yayın
+# Repo köküne push edince Cloudflare bu dosyayı görür ve her push'ta siteyi yeniden üretir.
+# (Cloudflare Dashboard → Pages → import repo → framework: None, build command aşağıda,
+#  output directory: template/dist-pages)
+#
+# Not: Cloudflare, "root directory" ayarını Dashboard'dan ister; build komutu da
+# root'tan çalıştırılır. Kopyala-yapıştır:
+#   Build command:      cd template && npm ci && npm run build:pages
+#   Build output dir:   template/dist-pages
+
+[build]
+command = "cd template && npm ci && npm run build:pages"
+cwd = ""
+publish = "template/dist-pages"

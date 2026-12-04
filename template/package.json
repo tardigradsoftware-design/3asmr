@@ -1,0 +1,37 @@
+{
+  "name": "satisfying-cuts-asmr",
+  "version": "1.0.0",
+  "private": true,
+  "description": "How many cuts can a ___ take? ASMR voxel-cutting shorts (Remotion + React Three Fiber)",
+  "type": "module",
+  "dependencies": {
+    "@react-three/fiber": "9.8.2",
+    "@remotion/cli": "4.0.540",
+    "@remotion/three": "4.0.540",
+    "@types/three": "0.186.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "remotion": "4.0.540",
+    "three": "0.186.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.0",
+    "@types/web": "0.0.166",
+    "esbuild": "^0.28.2",
+    "tsx": "4.20.6",
+    "typescript": "5.9.3"
+  },
+  "scripts": {
+    "audio": "tsx scripts/make-audio.ts",
+    "studio": "remotion studio src/index.ts",
+    "still": "remotion still src/index.ts CutsVideo out/still.jpg --gl=angle --timeout=240000",
+    "render": "npm run audio && remotion render src/index.ts CutsVideo out/video.mp4 --gl=angle --timeout=240000 --codec=h264 --crf=17",
+    "batch": "tsx scripts/batch-render.ts",
+    "build:html": "node scripts/build-standalone.mjs",
+    "typecheck": "tsc --noEmit",
+    "preview": "npm run audio && remotion render src/index.ts CutsVideo out/preview.mp4 --scale=0.5 --gl=angle --timeout=240000 --codec=h264 --crf=20",
+    "build:pages": "node scripts/build-pages.mjs",
+    "deploy:cf": "npm run build:pages && npx --yes wrangler@3 pages deploy dist-pages --project-name rainbow-asmr-studio"
+  }
+}
