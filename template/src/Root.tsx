@@ -9,7 +9,10 @@ const foodKeys = Object.keys(FOODS) as [FoodKey, ...FoodKey[]];
 
 export const cutsVideoSchema = z.object({
   food: z.enum(foodKeys).optional(),
-  duration: z.enum(["30s", "40s", "60s", "80s"]).optional(),
+  duration: z
+      .enum(["30s", "40s", "60s", "80s", "single12", "single24", "single36", "single64", "single90", "single120", "custom"])
+      .optional(),
+  customSlices: z.number().min(3).max(4000).optional(),
   videoNumber: z.number().int().min(1).max(99999).optional(),
   brand: z.string().optional(),
   knife: z.enum(["auto", "chef", "santoku", "yanagiba", "cleaver", "ceramic", "nakiri"]).optional(),
@@ -109,6 +112,7 @@ export const RemotionRoot: React.FC = () => {
       teaserHook: cfg.features.teaserHook,
       endCard: cfg.endCard.show,
       bulletTime: cfg.features.bulletTime,
+      customSlices: (props as { customSlices?: number }).customSlices,
     });
     return {
       durationInFrames: Math.round(tl.total * FPS),

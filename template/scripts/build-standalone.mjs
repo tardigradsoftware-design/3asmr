@@ -383,6 +383,33 @@ const html = `<!DOCTYPE html>
             <select id="foodSelect"></select>
           </label>
           <div id="foodChips" class="food-chips"></div>
+          <div class="card">
+            <div class="card-title">✂️ Kesim Biçimi</div>
+            <label class="chk wide" style="background:transparent;border:none;padding:0;min-height:0;">
+              <input id="chkShortMode" type="checkbox" /> ⚡ Kısa Video (tek tur · hook yok · direkt paylaş)
+            </label>
+            <div class="row">
+              <label>Dilim Sayısı
+                <select id="slicePresetSelect">
+                  <option value="12">12 dilim</option>
+                  <option value="24">24 dilim</option>
+                  <option value="36">36 dilim</option>
+                  <option value="64" selected>64 dilim</option>
+                  <option value="90">90 dilim</option>
+                  <option value="120">120 dilim</option>
+                  <option value="240">240 dilim</option>
+                  <option value="450">450 dilim</option>
+                  <option value="750">750 dilim</option>
+                  <option value="1500">1500 dilim</option>
+                  <option value="custom">Kendim gireyim…</option>
+                </select>
+              </label>
+              <label>Özel Adet
+                <input id="sliceCustomInput" type="number" min="3" max="4000" value="64" />
+              </label>
+            </div>
+            <div id="sliceInfoLabel" class="note">—</div>
+          </div>
           <div class="row">
             <label>Süre & Turlar
               <select id="durationSelect">

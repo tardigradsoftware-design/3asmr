@@ -2,7 +2,7 @@
 // Pure TypeScript (runs identically in Node.js CLI `make-audio.ts` / `batch-render.ts` AND in the browser HTML studio!)
 
 import { Food } from "./foods";
-import { DurationKey, buildTimeline, CHIP_GAP, CHIP_START } from "./timeline";
+import { DurationKey, buildTimeline, CHIP_GAP, CHIP_START, FPS } from "./timeline";
 import { getRoundGeo, rng } from "./voxels";
 
 export type AudioFeatureOpts = {
@@ -11,6 +11,9 @@ export type AudioFeatureOpts = {
   bulletTime: boolean;
   honingIntro: boolean;
   binauralSpatial: boolean;
+  /** Custom slice count (short mode) — must match the video timeline exactly */
+  customSlices?: number;
+  singleRound?: number;
 };
 
 export function synthesizeBinauralASMR(
@@ -24,9 +27,16 @@ export function synthesizeBinauralASMR(
     teaserHook: opts.teaserHook,
     endCard: opts.endCard,
     bulletTime: opts.bulletTime,
+    customSlices: opts.customSlices,
+    singleRound: opts.singleRound,
   });
+
+  // Audio must be sample-exact with the video: the export renders
+  // round(total * FPS) frames, so the audio is trimmed to exactly that long.
+  const videoFrames = Math.max(1, Math.round(tl.total * FPS));
+  const exactSamples = Math.round((videoFrames / FPS) * SR);
   const mat = food.sfx;
-  const N = Math.ceil(tl.total * SR) + SR;
+  const N = exactSamples + SR;
   const L = new Float32Array(N);
   const R = new Float32Array(N);
   const rand = rng(seed * 31 + 11);
@@ -308,7 +318,8 @@ export function synthesizeBinauralASMR(
         const d = Math.min(0.12, Math.max(0.04, step * 0.8));
         addBinaural(c.tStart + step * 0.15, swish(d), g * (dense ? 0.6 : 0.74), spatialPan);
       } else {
-        addBinaural(c.tHit - 0.0007, chop(c.axis === 3 ? 0.86 : 0.96), g, spatialPan);
+        // start ~6 ms early so the attack transient is never swallowed by AAC frame boundaries
+        addBinaural(c.tHit - 0.006, chop(c.axis === 3 ? 0.86 : 0.96), g, spatialPan);
       }
       if (c.axis === 3) {
         const before = c.index > 1 ? geo.cum[c.index - 1] : 0;
@@ -325,7 +336,7 @@ export function synthesizeBinauralASMR(
     );
   }
 
-  const totalSamples = Math.round(tl.total * SR);
+  const totalSamples = exactSamples;
 
   // ── Quiet kitchen room tone under everything: a real studio never sounds dead/digital,
   //    and this glue stops isolated hits from reading as "clanging steel".
@@ -399,5 +410,22 @@ export function synthesizeBinauralASMR(
     L[i] = lim(L[i]);
     R[i] = lim(R[i]);
   }
+  // ── Seamless loop: fade the tail out (and the head in) so wrapping to 0:00 is silent.
+  if (!opts.endCard) {
+    const tail = Math.min(totalSamples, Math.round(0.28 * SR));
+    for (let i = 0; i < tail; i++) {
+      const g = 0.5 + 0.5 * Math.cos((Math.PI * i) / tail); // 1 → 0
+      const j = totalSamples - 1 - i;
+      L[j] *= g;
+      R[j] *= g;
+    }
+    const head = Math.min(totalSamples, Math.round(0.06 * SR));
+    for (let i = 0; i < head; i++) {
+      const g = i / head;
+      L[i] *= g;
+      R[i] *= g;
+    }
+  }
+
   return { L, R, totalSamples, sampleRate: SR };
 }

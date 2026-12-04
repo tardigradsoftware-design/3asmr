@@ -147,8 +147,8 @@ export const Counters: React.FC<{
         PIECES
       </div>
 
-      {/* Clean Film Shutter Cross-Fade between 1.5s Teaser Hook and Round 1 (no colored flash) */}
-      {rewindFlash > 0.01 && (
+      {/* Loop transition is handled by the timeline crossfade (no black curtain) */}
+      {false && (
         <div
           style={{
             position: "absolute",
