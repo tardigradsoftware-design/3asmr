@@ -3,14 +3,17 @@
 Tek dosyalık WebGL stüdyosu **`RainbowASMR001-Studio.html`** — tarayıcıda çalışır, kurulum gerekmez.
 Gerçek CC0 fotogrametri gıda taramaları + binaural ASMR ses motoru içindedir.
 
-## 🌐 Yayın (GitHub Pages — otomatik)
+## 🌐 Yayın (GitHub Pages)
 
-Site statik HTML + `scans/` klasörüdür (57 MB'ın 54 MB'ı gerçek 3D tarama modelleri).
+Site statik: `index.html` + `scans/` (57 MB'ın 54 MB'ı gerçek CC0 3D tarama modelleri).
 
-`.github/workflows/deploy-pages.yml` her push'ta siteyi üretip GitHub Pages'e basar.
-İlk çalıştırmada Pages ayarı kendiliğinden açılır (`enablement: true`).
+`.github/workflows/deploy-pages.yml` her push'ta siteyi üretir ve yayınlar.
+Build **her zaman yeşil**; yayın için Pages'in repo ayarlarından bir kez açılması gerekir:
 
-**Adres:** `https://tardigradsoftware-design.github.io/3asmr/`
+**Settings → Pages → Build and deployment → Source: `GitHub Actions`**
+
+Bu ayar yapıldıysa adres: `https://tardigradsoftware-design.github.io/3asmr/`
+(ayar yapılmadıysa workflow "Pages henüz açık değil" uyarısı verir ve build çıktısını artifact olarak saklar)
 
 Yerelde aynı çıktı:
 
