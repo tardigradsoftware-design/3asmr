@@ -41,3 +41,38 @@ npx serve public -l 4000   # veya herhangi bir statik sunucu → http://localhos
 - `template/public/scans/` — 21 gıda + kesme tahtası + mermer + stüdyo HDRI (hepsi CC0)
 - `template/scripts/build-standalone.mjs` — tek dosyalık HTML'i üretir
 - `template/scripts/build-pages.mjs` — statik yayın klasörünü hazırlar
+
+## 🗓️ Planlı Sosyal Medya Paylaşımı (YouTube + Instagram)
+
+Stüdyoda **📦 Meta** sekmesi → *Planlı Paylaşım* kartı:
+
+| Alan | Anlamı |
+| --- | --- |
+| Başlangıç / Saat | İlk paylaşımın günü ve saati (yerel saat) |
+| Kaç günde bir | 1 = her gün, 2 = gün aşırı |
+| Video adedi | Kaç video planlanacak (gıda + set no otomatik döner) |
+| Platform | YouTube + Instagram / sadece biri |
+| Public video adresi | Instagram'ın indirebilmesi için https URL tabanı |
+
+Üretilen iki dosya:
+- **📅 .ics** → Google Takvim'de *Ayarlar → Takvim ekle → İçe aktar* (telefonunda hatırlatıcı olur)
+- **🧾 .json** → `npm run publish` worker'ı için makine planı
+
+```bash
+cd template
+npm run publish -- --plan out/publish-plan.json --dry-run   # simülasyon
+npm run publish -- --plan out/publish-plan.json             # gerçek yükleme
+```
+
+`.github/workflows/publish.yml` her 10 dakikada bir çalışır (dry-run varsayılan).
+
+**Gerekli secret'lar:** `YOUTUBE_CLIENT_ID`, `YOUTUBE_CLIENT_SECRET`, `YOUTUBE_REFRESH_TOKEN`,
+`IG_USER_ID`, `IG_ACCESS_TOKEN`, `PUBLIC_VIDEO_BASE`.
+
+**Platform gerçekleri**
+- YouTube: `videos.insert` + `privacyStatus: private` + `status.publishAt` → native zamanlama.
+  Varsayılan kota 100 yükleme/gün (ayrı "Video Uploads" kovası), public yayın için proje doğrulaması önerilir.
+- Instagram: Graph API'de **publish_at yok**. Container 24 saatte doluyor → worker container'ı
+  paylaşımdan ~15 dk önce açar, `FINISHED` olunca `media_publish` çağırır.
+  Professional (Business/Creator) hesap + Facebook Sayfası + `instagram_business_content_publish` izni şart.
+  24 saatlik kayan pencerede ~50 gönderi sınırı var.

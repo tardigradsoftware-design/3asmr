@@ -1,0 +1,65 @@
+name: Publish planned videos (YouTube + Instagram)
+
+# Runs the publishing worker every 10 minutes.
+# It uploads videos whose slot is near (YouTube: private + publishAt, Instagram:
+# container → poll → media_publish) using the plan file committed at
+# template/out/publish-plan.json plus these repo secrets:
+#   YOUTUBE_CLIENT_ID, YOUTUBE_CLIENT_SECRET, YOUTUBE_REFRESH_TOKEN
+#   IG_USER_ID, IG_ACCESS_TOKEN, PUBLIC_VIDEO_BASE
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Sadece simüle et (yükleme yok)"
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: template/package-lock.json
+
+      - name: Install deps
+        working-directory: template
+        run: npm ci --no-audit --no-fund
+
+      - name: Publish due posts
+        working-directory: template
+        env:
+          YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
+          YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
+          YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+          PUBLIC_VIDEO_BASE: ${{ secrets.PUBLIC_VIDEO_BASE }}
+        run: |
+          if [ "${{ github.event.inputs.dry_run }}" = "true" ]; then
+            npm run publish -- --plan out/publish-plan.json --dry-run
+          else
+            npm run publish -- --plan out/publish-plan.json
+          fi
+
+      - name: Commit state (so finished posts are never posted twice)
+        run: |
+          git config user.name "publish-bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add template/out/publish-plan-state.json || true
+          git commit -m "chore: publishing state $(date -u +%FT%TZ)" || echo "no state change"
+          git push || echo "nothing to push"

@@ -528,6 +528,40 @@ const html = `<!DOCTYPE html>
               <input id="chkAutoPack" type="checkbox" checked /> 📦 4K PNG + Paket otomatik
             </label>
           </div>
+          <div class="card">
+            <div class="card-title">🗓️ Planlı Paylaşım (YouTube + Instagram)</div>
+            <div class="row three">
+              <label>Başlangıç
+                <input id="schedStartDate" type="date" />
+              </label>
+              <label>Saat
+                <input id="schedHour" type="time" value="19:00" />
+              </label>
+              <label>Kaç günde bir
+                <input id="schedEveryDays" type="number" min="1" max="14" value="1" />
+              </label>
+            </div>
+            <div class="row">
+              <label>Video adedi
+                <input id="schedCount" type="number" min="1" max="60" value="10" />
+              </label>
+              <label>Platform
+                <select id="schedPlatforms">
+                  <option value="both" selected>YouTube + Instagram</option>
+                  <option value="youtube">Sadece YouTube</option>
+                  <option value="instagram">Sadece Instagram</option>
+                </select>
+              </label>
+            </div>
+            <label>Instagram için public video adresi (https://…/)
+              <input id="schedBaseUrl" type="text" placeholder="https://site.com/asmr/videos/" />
+            </label>
+            <div class="row">
+              <button id="btnDownloadIcs" class="btn-subtle">📅 Takvime Ekle (.ics)</button>
+              <button id="btnDownloadPlan" class="btn-safe">🧾 Yayın Planı (worker)</button>
+            </div>
+            <div id="schedInfo" class="note">YouTube zamanlanmış yükleme destekler; Instagram container'ı paylaşımdan ~15 dk önce oluşturulur.</div>
+          </div>
           <textarea id="postPackPreview" readonly placeholder="YouTube başlık & etiketleri burada görünür..."></textarea>
           <div class="note">Not: canlıda da çalışır; tarayıcı izinlerine göre indirme klasöre veya indirilenlere gider.</div>
         </div>

@@ -40,6 +40,7 @@ import { knifePose, knifeSpeed } from "./engine/knifePath";
 import { buildStudioVariant, StudioVariant } from "./engine/studio";
 import { synthesizeBinauralASMR } from "./engine/audioSynth";
 import { generatePostPack, PostPack } from "./engine/postPack";
+import { buildSchedule, buildIcs, buildManifest, scheduleWarnings, type PlannedPost } from "./engine/socialPlanner";
 import {
   isFrameAccurateExportSupported,
   createMp4Muxer,
@@ -1192,6 +1193,15 @@ function bootstrapUI() {
   const progressBar = document.getElementById("progressBar") as HTMLElement;
   const dirLabel = document.getElementById("dirLabel") as HTMLElement;
   const postPackBox = document.getElementById("postPackPreview") as HTMLTextAreaElement;
+  const schedStartDate = document.getElementById("schedStartDate") as HTMLInputElement | null;
+  const schedHour = document.getElementById("schedHour") as HTMLInputElement | null;
+  const schedEveryDays = document.getElementById("schedEveryDays") as HTMLInputElement | null;
+  const schedCount = document.getElementById("schedCount") as HTMLInputElement | null;
+  const schedPlatforms = document.getElementById("schedPlatforms") as HTMLSelectElement | null;
+  const schedBaseUrl = document.getElementById("schedBaseUrl") as HTMLInputElement | null;
+  const btnDownloadIcs = document.getElementById("btnDownloadIcs") as HTMLButtonElement | null;
+  const btnDownloadPlan = document.getElementById("btnDownloadPlan") as HTMLButtonElement | null;
+  const schedInfo = document.getElementById("schedInfo") as HTMLElement | null;
   const foodChipsBox = document.getElementById("foodChips") as HTMLElement | null;
 
   const foodKeys = Object.keys(FOODS) as FoodKey[];
@@ -1351,6 +1361,77 @@ function bootstrapUI() {
     sliceInfo.textContent = `⏱️ ${t.toFixed(1)} sn · ${lbl} · ${Math.round(t * FPS)} kare @ ${FPS}fps`;
     sliceInfo.style.color = "#a89f93";
   }
+
+  // ── Planned publishing: build a YouTube + Instagram calendar from the current studio ──
+  function buildPublishPosts(): { posts: PlannedPost[]; summary: string[] } {
+    const today = new Date();
+    const isoDate = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+    if (schedStartDate && !schedStartDate.value) schedStartDate.value = isoDate;
+
+    const [hStr, mStr] = (schedHour?.value || "19:00").split(":");
+    const count = Math.max(1, Math.min(60, parseInt(schedCount?.value || "10", 10) || 10));
+    const everyDays = Math.max(1, Math.min(14, parseInt(schedEveryDays?.value || "1", 10) || 1));
+    const mode = schedPlatforms?.value || "both";
+    const platforms = mode === "both" ? (["youtube", "instagram"] as const) : ([mode] as ("youtube" | "instagram")[]);
+
+    const tzGuess = Intl.DateTimeFormat().resolvedOptions().timeZone || "Europe/Istanbul";
+    const startAt = new Date(`${schedStartDate?.value || isoDate}T00:00:00`).toISOString();
+
+    // one entry per planned video, rotating food + set number so nothing repeats
+    const items = Array.from({ length: count }, (_, i) => {
+      const foodKey = foodKeys[i % foodKeys.length];
+      const vNum = (parseInt(vidNumInp.value || "1", 10) || 1) + i;
+      const baseTl = engine.timeline;
+      const pack = generatePostPack(FOODS[foodKey], engine.variant.brand, vNum, baseTl);
+      return {
+        videoNumber: vNum,
+        food: foodKey,
+        durationKey: engine.customSlices ? `short${engine.customSlices}` : durSel.value,
+        sliceCount: engine.customSlices,
+        title: pack.titleEN,
+        description: pack.description,
+        hashtags: pack.hashtags,
+        tags: pack.tagsCSV.split(",").map((t) => t.trim()).filter(Boolean),
+      };
+    });
+
+    const posts = buildSchedule({
+      brand: engine.variant.brand,
+      startAt,
+      everyDays,
+      hour: parseInt(hStr || "19", 10),
+      minute: parseInt(mStr || "0", 10),
+      timezone: tzGuess,
+      platforms: [...platforms],
+      items,
+      publicVideoBase: schedBaseUrl?.value?.trim() || undefined,
+      igUserId: undefined,
+    });
+    return { posts, summary: scheduleWarnings(posts) };
+  }
+
+  function downloadText(text: string, filename: string, mime: string) {
+    const blob = new Blob([text], { type: `${mime};charset=utf-8` });
+    triggerBlobDownload(blob, filename);
+  }
+
+  btnDownloadIcs?.addEventListener("click", () => {
+    const { posts, summary } = buildPublishPosts();
+    downloadText(buildIcs(posts, engine.variant.brand), `${engine.variant.brand}_Yayin_Plani.ics`, "text/calendar");
+    if (schedInfo) {
+      schedInfo.textContent = `📅 ${posts.length} paylaşım takvime hazır (${posts[0]?.publishAt?.slice(0, 16).replace("T", " ")} UTC başlangıç). Google Takvim → Ayarlar → Takvim ekle → .ics dosyasını içe aktar.`;
+    }
+    statusBox.textContent = `📅 ${posts.length} planlı paylaşım .ics olarak indirildi.` + (summary.length ? ` ${summary[0]}` : "");
+  });
+
+  btnDownloadPlan?.addEventListener("click", () => {
+    const { posts, summary } = buildPublishPosts();
+    downloadText(buildManifest(posts, engine.variant.brand), `${engine.variant.brand}_Yayin_Plani.json`, "application/json");
+    if (schedInfo) {
+      schedInfo.textContent = `🧾 ${posts.length} post içeren worker planı indirildi. Terminalde: npm run publish -- --plan <dosya>.json --dry-run`;
+    }
+    statusBox.textContent = `🧾 Yayın planı indirildi (${posts.length} post).` + (summary.length ? ` ${summary[0]}` : "");
+  });
 
   function applyConfig(): Promise<void> {
     stopPreviewAudio();
