@@ -1,0 +1,75 @@
+name: Deploy static studio to GitHub Pages
+
+# Siteyi üretir ve GitHub Pages'e yayınlar (branch gerekmez, artifact ile çalışır).
+# Pages'in repo ayarlarından BİR KEZ açılması gerekir:
+#   Settings → Pages → Build and deployment → Source: GitHub Actions
+# Açıldıktan sonra bu workflow her push'ta kendiliğinden yayınlar.
+
+on:
+  push:
+    branches: [main, arena/29f81f77-3asmr]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      pages_ready: ${{ steps.pages.outcome == 'success' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: template/package-lock.json
+
+      - name: Install deps
+        working-directory: template
+        run: npm ci --no-audit --no-fund
+
+      - name: Typecheck
+        working-directory: template
+        run: npm run typecheck
+
+      - name: Build static publish folder
+        working-directory: template
+        run: npm run build:pages
+
+      - name: Configure Pages
+        id: pages
+        uses: actions/configure-pages@v5
+        with:
+          enablement: true
+        continue-on-error: true
+
+      - name: Pages henüz açık değil
+        if: steps.pages.outcome != 'success'
+        run: |
+          echo "::warning::GitHub Pages bu repoda açık değil. Repo → Settings → Pages → Build and deployment → Source: GitHub Actions seç, sonra bu workflow'u yeniden çalıştır."
+          echo "Build hazır: template/dist-pages (index.html + scans/, 57 MB)."
+
+      - uses: actions/upload-pages-artifact@v3
+        if: steps.pages.outcome == 'success'
+        with:
+          path: template/dist-pages
+
+  deploy:
+    needs: build
+    if: needs.build.outputs.pages_ready == 'true'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

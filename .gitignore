@@ -1,0 +1,18 @@
+# Dependencies & build output
+node_modules/
+template/node_modules/
+template/dist-pages/
+template/out/
+dist/
+out/
+
+# Generated audio (regenerate with `npm run audio`)
+template/public/sfx.wav
+template/public/audio/*.wav
+
+# OS / editor junk
+.DS_Store
+Thumbs.db
+*.log
+.tc/
+.tmpcheck/
