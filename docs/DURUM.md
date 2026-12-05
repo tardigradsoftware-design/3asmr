@@ -1,7 +1,7 @@
 # DURUM — proje hafızası (canlı dosya)
 
 > **Bu dosya her çalışma turunun sonunda güncellenir.** Yeni bir asistan/sohbet buradan devam eder.
-> Son güncelleme: **2026-12-05** (UTC) · Branch: `arena/cc1f75d8-3asmr` · Base: `main @ 94f23c2`
+> Son güncelleme: **2026-12-05** (UTC) · Branch: `arena/538bdbf6-3asmr` · Base: `main @ f58db89`
 
 ---
 
@@ -122,6 +122,11 @@ Stack: **Remotion + React Three Fiber + Three.js**, ses tamamen sentetik (binaur
       gövde prosedürel katmanlı olacak (Remotion foods.ts mantığı).
     - `04-python-otomasyon-ve-karsilastirma.md` — Brunotet/blender-render mimarisi (CI matrix +
       ffmpeg, **25 sn/kare @720p24s, 2 çekirdek** ölçüldü), karşılaştırma tablosu, önerilen yığın.
+
+22. **Canlı önizleme sayfası** (`template/scripts/build-pages.mjs` §2c): `docs/preview/*` her
+    `build:pages`'te `dist-pages/preview/` altına kopyalanır + dinamik **`preview.html`** galerisi
+    üretilir. Adres: `https://tardigradsoftware-design.github.io/3asmr/preview.html`
+    (kareler `/preview/<dosya>.png`). Yeni kare ekle → push → otomatik yayınlanır.
 
 ## 3. Bilinen tuzaklar (tekrar denemeyin)
 
