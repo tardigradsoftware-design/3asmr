@@ -41,8 +41,11 @@ API="${PLATFORM##*/android-}"
 API_NUM="$(echo "$API" | grep -o '^[0-9]\+' || true)"
 [ -n "$API_NUM" ] || API_NUM=34
 TARGET="${TARGET_SDK:-$API_NUM}"
-# Build-tools sürümü platformdan yeni olabilir; release için kararlı bir set seç.
-APKSIGNER="$APKSIGNER"; ZIPALIGN="$ZIPALIGN"; AAPT2="$AAPT2"; D8="$D8"
+# Araçlar: seçilen build-tools dizininden (tek yerden) alınır.
+APKSIGNER="$BT/apksigner"
+ZIPALIGN="$BT/zipalign"
+AAPT2="$BT/aapt2"
+D8="$BT/d8"
 command -v javac >/dev/null || { echo "❌ JDK (javac) yok"; exit 1; }
 echo "SDK: $SDK  build-tools: ${BT##*/}  platform API: $API (targetSdk=$TARGET)"
 for t in "$AAPT2" "$D8" "$ZIPALIGN" "$APKSIGNER"; do
