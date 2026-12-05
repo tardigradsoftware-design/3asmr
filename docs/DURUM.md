@@ -1,7 +1,7 @@
 # DURUM — proje hafızası (canlı dosya)
 
 > **Bu dosya her çalışma turunun sonunda güncellenir.** Yeni bir asistan/sohbet buradan devam eder.
-> Son güncelleme: **2026-12-05** (UTC) · Branch: `arena/6f6c9814-3asmr` · Base: `main @ fb5646b`
+> Son güncelleme: **2026-12-05** (UTC) · Branch: `arena/cc1f75d8-3asmr` · Base: `main @ 94f23c2`
 
 ---
 
@@ -155,8 +155,16 @@ Stack: **Remotion + React Three Fiber + Three.js**, ses tamamen sentetik (binaur
 
 **A. Blender kesme video altyapısı (onaylı plan — ana iş):**
 1. ✅ Araştırma taraması → `docs/research/01–04` (bkz. §2/21).
-2. **`bpy` ortamı kurulumu** — `uv` + Python 3.13 + `pip install bpy` (cp313); doğrulama: tek kare
-   render. Sandbox py311 → PyPI'daki 5.x doğrudan çalışmaz; alternatif: CI'da `setup-python` 3.13.
+2. ✅ **`bpy` ortamı KURULDU ve doğrulandı** (2026-12-05): `.tc/py313` = CPython **3.13.18**
+   (codeload kaynak derleme + yerel zlib; PyPI'daki bpy 5.x yalnızca cp313) + `.tc/venv` +
+   `bpy==5.3.0` (427 MB wheel) + **7 stub kütüphane** (libXrender/Xfixes/Xi/xkbcommon `V_0.5.0`
+   wildcard node/SM/ICE/GL — sistemde yoktu, sembol analiziyle otomatik üretildi) + `numpy`.
+   Komut: `LD_LIBRARY_PATH=.tc/stubs .tc/venv/bin/python blender/envtest.py`
+   → **tek kare ~10 sn** (576×1024, 16 sample, Cycles CPU) → `docs/preview/blender-envtest.png`.
+   **Video render YOK** (kullanıcı isteği). `.tc/` gitignore'da (session-local); kaybolursa:
+   uv (PEP668 → `--break-system-packages`) → cpython v3.13.18 `configure && make` (zlib önceden)
+   → wheel indir → stub üretici (readelf UND − çözülen semboller → gcc -shared; versiyonlu tek
+   node = `VER { global: *; };`; bu ld2.40 virgül listeli version-script'i reddediyor!) → uv pip.
 3. **Prototip: tek komut** — `blender/produce.py --object <ad>`: prosedürel katmanlı nesne şablonları
    (çikolata 64/100/1000, elma, yumurta, sabun, peynir), animasyonlu boolean kesici + rigid body,
    bıçak keyframe'i, kamera/ışık, PNG sequence → ffmpeg.
