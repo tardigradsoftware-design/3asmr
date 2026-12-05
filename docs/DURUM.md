@@ -1,7 +1,7 @@
 # DURUM — proje hafızası (canlı dosya)
 
 > **Bu dosya her çalışma turunun sonunda güncellenir.** Yeni bir asistan/sohbet buradan devam eder.
-> Son güncelleme: **2026-12-05** (UTC) · Branch: `arena/3e717c51-3asmr` · Base: `main @ c3701da`
+> Son güncelleme: **2026-12-05** (UTC) · Branch: `arena/6f6c9814-3asmr` · Base: `main @ fb5646b`
 
 ---
 
@@ -111,6 +111,18 @@ Stack: **Remotion + React Three Fiber + Three.js**, ses tamamen sentetik (binaur
     paket `dev.tardigrad.rainbowasmr001` · yalnızca Node-20 / setup-java-v4 deprecation uyarıları
     (CI hijyeni, APK'yı etkilemez).
 
+21. **Blender kesme video araştırma turu tamamlandı** (2026-12-05, görev: tek komutla 3D kesme
+    video altyapısı) → raporlar **`docs/research/`**:
+    - `01-kesme-parcalama-araclari.md` — GitHub eklentileri (slicer ★2–9, BCB ★185 GPL-2.0),
+      hazır "satisfying kesme" projesi **yok** (niş boş), kanıtlanmış boolean+rigid body teknikleri.
+    - `02-agent-skills.md` — SKILL.md açık standardı (agentskills.io, Apache-2.0), 3 kademe
+      progressive disclosure; Blender becerileri; önerilen `skills/blender-cut-producer/`.
+    - `03-cc0-model-kaynaklari.md` — Quaternius Ultimate Food Pack (CC0, 100+ FBX/OBJ/Blend),
+      Poly Haven/ambientCG/Kenney CC0; **düşük poli model kesilince iç yüzey göstermez** →
+      gövde prosedürel katmanlı olacak (Remotion foods.ts mantığı).
+    - `04-python-otomasyon-ve-karsilastirma.md` — Brunotet/blender-render mimarisi (CI matrix +
+      ffmpeg, **25 sn/kare @720p24s, 2 çekirdek** ölçüldü), karşılaştırma tablosu, önerilen yığın.
+
 ## 3. Bilinen tuzaklar (tekrar denemeyin)
 
 - `npx tsc` node_modules yokken çalışmaz → önce `npm ci`.
@@ -141,18 +153,25 @@ Stack: **Remotion + React Three Fiber + Three.js**, ses tamamen sentetik (binaur
 
 ## 4. Sıradaki iş (öncelik sırası)
 
-1. ~~Kalıcı Android imza anahtarı → `ANDROID_KEYSTORE_BASE64` secret'ı~~ — **2026-12-05 denendi,
-   403** ("Resource not accessible by integration"; bu ortamın token'ı secret yazamıyor — bkz. §3).
-   **Tekrar denemeyin.** İstenirse kullanıcı ekler: `Settings → Secrets and variables → Actions`,
-   ad `ANDROID_KEYSTORE_BASE64`, değer `base64 -w0 template/android/asmr-release.p12`.
-   Şimdilik yedek yol (`template/android/signing.json`) zaten çalışıyor; imza aynı kalıyor.
-2. ✅ **APK telefonda** — kullanıcı **1.0.5'i telefonuna kurdu** (2026-12-05), sorun bildirilmedi.
-   Gerekirse: `REMOTE=1` küçük kabuk veya WebView ayarları (`mixedContent`, `domStorage`).
-3. **Gerçek sosyal yükleme** — kullanıcıdan API anahtarları gerekli:
-   `YOUTUBE_CLIENT_ID/SECRET/REFRESH_TOKEN`, `IG_USER_ID`, `IG_ACCESS_TOKEN`, `PUBLIC_VIDEO_BASE`.
-   IG için Professional hesap + Facebook Sayfası + Meta app review; videolar public HTTPS adreste olmalı.
-4. **F-Droid** — kendi imzalı APK hazır olduktan sonra istenirse: `fdroiddata` MR + `LICENSE` + metadata
-   (`fastlane/metadata/android/...`) + tag'li sürümler. Ana depo şartları `docs/KARARLAR.md` #7'de.
+**A. Blender kesme video altyapısı (onaylı plan — ana iş):**
+1. ✅ Araştırma taraması → `docs/research/01–04` (bkz. §2/21).
+2. **`bpy` ortamı kurulumu** — `uv` + Python 3.13 + `pip install bpy` (cp313); doğrulama: tek kare
+   render. Sandbox py311 → PyPI'daki 5.x doğrudan çalışmaz; alternatif: CI'da `setup-python` 3.13.
+3. **Prototip: tek komut** — `blender/produce.py --object <ad>`: prosedürel katmanlı nesne şablonları
+   (çikolata 64/100/1000, elma, yumurta, sabun, peynir), animasyonlu boolean kesici + rigid body,
+   bıçak keyframe'i, kamera/ışık, PNG sequence → ffmpeg.
+4. **Test QA** — 1–2 nesneyle kısa render + kare kontrolü.
+5. **Doküman** — README + `skills/blender-cut-producer/SKILL.md`.
+
+**B. Bekleyen (kullanıcı girdisi / erteli):**
+- **Gerçek sosyal yükleme** — API anahtarları gerekli: `YOUTUBE_CLIENT_ID/SECRET/REFRESH_TOKEN`,
+  `IG_USER_ID`, `IG_ACCESS_TOKEN`, `PUBLIC_VIDEO_BASE`.
+- **Yeni sayfa + APK silme talepleri** — kapsam sorusu cevapsız (hangi sayfa? Releases mi, repo
+  altyapısı mı?). Cevap gelene kadar dokunulmayacak.
+- **F-Droid** — istenirse (`docs/KARARLAR.md` #7 şartları).
+- ~~Android secret (`ANDROID_KEYSTORE_BASE64`)~~ — 2026-12-05 denendi, **403**; tekrar denemeyin
+  (kullanıcı eklerse değer: `base64 -w0 template/android/asmr-release.p12`).
+- ✅ APK **1.0.5** telefonda kuruldu, sorun bildirilmedi.
 
 ---
 
