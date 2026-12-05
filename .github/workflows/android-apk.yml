@@ -88,7 +88,22 @@ jobs:
           REMOTE: ${{ github.event.inputs.remote_assets == 'true' && '1' || '0' }}
         run: |
           chmod +x scripts/make-apk.sh
-          ./scripts/make-apk.sh
+          set -o pipefail
+          if ! ./scripts/make-apk.sh 2>&1 | tee /tmp/build.log; then
+            status=1
+          else
+            status=0
+          fi
+          # Hata ayıklama: log'lar blob depolamada (bazı ağlarda erişilemiyor) →
+          # son 60 satırı annotation olarak yayınla, API'den okunabilsin.
+          if [ "$status" != "0" ]; then
+            n=0
+            tail -60 /tmp/build.log | while IFS= read -r line; do
+              n=$((n+1))
+              echo "::error title=build.log $n::$(echo "$line" | sed 's/%/%25/g' | cut -c1-900)"
+            done
+            exit 1
+          fi
 
       - uses: actions/upload-artifact@v4
         with:
