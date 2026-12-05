@@ -130,7 +130,11 @@ jobs:
 
       - name: APK özeti (badging)
         run: |
-          cat release/badging-*.txt | head -6 || true
+          # Log'lar bu ortamdan okunamıyor → badging satırlarını NOTICE olarak yayınla.
+          # Böylece paket adı / targetSdk / sürüm API'den doğrulanabilir.
+          head -12 release/badging-*.txt | while IFS= read -r line; do
+            echo "::notice title=badging::$(echo "$line" | sed 's/%/%25/g' | cut -c1-900)"
+          done
           ls -la release
 
       - uses: actions/upload-artifact@v4
