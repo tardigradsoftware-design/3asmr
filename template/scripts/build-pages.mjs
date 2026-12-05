@@ -45,6 +45,52 @@ spawnSync("cp", ["-f", join(ROOT, "public/sw.js"), join(OUT, "sw.js")]);
 copyTree(join(ROOT, "public/icons"), join(OUT, "icons"));
 copyTree(join(ROOT, "public/fonts"), join(OUT, "fonts"));
 
+// 2c) Önizleme galerisi: docs/preview → dist-pages/preview + dinamik preview.html
+const PREVIEW_SRC = join(ROOT, "..", "docs", "preview");
+if (existsSync(PREVIEW_SRC)) {
+  copyTree(PREVIEW_SRC, join(OUT, "preview"));
+  const files = readdirSync(PREVIEW_SRC)
+    .filter((f) => /\.(png|jpe?g|webp|gif)$/i.test(f))
+    .sort()
+    .reverse();
+  const cards = files
+    .map(
+      (f) =>
+        `      <figure><a href="preview/${f}" target="_blank"><img src="preview/${f}" alt="${f}" loading="lazy"></a><figcaption>${f}</figcaption></figure>`
+    )
+    .join("\n");
+  const page = `<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Önizleme — RainbowASMR001</title>
+<style>
+  body { margin:0; font-family:system-ui,sans-serif; background:#141210; color:#f7f1e8; }
+  header { padding:20px 24px; border-bottom:1px solid #2a2622; }
+  h1 { margin:0; font-size:18px; font-weight:600; }
+  p.sub { margin:6px 0 0; color:#a89f93; font-size:13px; }
+  main { display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:16px; padding:24px; }
+  figure { margin:0; background:#1d1a17; border:1px solid #2a2622; border-radius:10px; overflow:hidden; }
+  img { width:100%; display:block; }
+  figcaption { padding:8px 10px; font-size:12px; color:#c9c0b4; word-break:break-all; }
+  a { color:#e9a83e; text-decoration:none; }
+</style>
+</head>
+<body>
+  <header>
+    <h1>🌈 RainbowASMR001 — Blender Önizlemeleri</h1>
+    <p class="sub">Kesme video altyapısı test kareleri · <a href="./">Stüdyoya dön</a></p>
+  </header>
+  <main>
+${cards || "    <p>Henüz kare yok.</p>"}
+  </main>
+</body>
+</html>
+`;
+  writeFileSync(join(OUT, "preview.html"), page);
+}
+
 // 3) Hosting config: long cache on the heavy scans, no-cache on the HTML shell
 const headers = `/*
   X-Content-Type-Options: nosniff
