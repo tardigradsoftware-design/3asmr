@@ -198,7 +198,10 @@ javac -source 8 -target 8 -Xlint:-options -classpath "$PLATFORM/android.jar" \
 echo "→ d8"
 "$BT/d8" --release --min-api 24 --lib "$PLATFORM/android.jar" --output "$WORK/bin" \
   "$WORK/classes/$PKG/MainActivity.class" 2>&1 | tee "$WORK/d8.log"
-grep -qi "error" "$WORK/d8.log" && { echo "❌ d8 hata verdi:"; cat "$WORK/d8.log"; exit 1; }
+# DİKKAT: `grep ... && { ... }` set -e altında grep başarısız olunca betiği öldürür.
+if grep -qi "error" "$WORK/d8.log"; then
+  echo "❌ d8 hata verdi:"; cat "$WORK/d8.log"; exit 1
+fi
 ( cd "$WORK/bin" && zip -q -j -X app-unsigned.apk classes.dex )
 
 echo "→ zipalign + apksigner"
@@ -214,7 +217,7 @@ APK="$OUT/${APP_NAME}-${VERSION_NAME}${SUFFIX}.apk"
 "$BT/apksigner" sign --ks "$KEYSTORE" --ks-key-alias "$KEY_ALIAS" \
   --ks-pass "pass:$KS_PASS" --key-pass "pass:$KS_PASS" \
   --out "$APK" "$WORK/bin/app-aligned.apk"
-"$BT/apksigner" verify --print-certs "$APK" | head -3
+"$BT/apksigner" verify --print-certs "$APK" > "$WORK/verify.txt" 2>&1 && head -3 "$WORK/verify.txt"
 
 echo "✅ APK hazır: $APK  ($(du -h "$APK" | cut -f1))"
 echo "   Yükle:  adb install -r \"$APK\""
