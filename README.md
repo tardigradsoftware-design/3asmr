@@ -118,7 +118,14 @@ cd template
 REMOTE=1 ./scripts/make-apk.sh   # küçük kabuk (~1 MB, varlıklar siteden)
 ```
 
+- **İmza anahtarı (bir kez):** `./scripts/make-keystore.sh` → `base64 -w0 <dosya>` →
+  GitHub → Settings → Secrets → `ANDROID_KEYSTORE_BASE64`. Aynı anahtar olmadan yeni sürüm
+  kurulamaz; Android imzası değişen APK'yı **"paket ayrıştırılamadı"** diyerek reddeder.
 - Yerelde Android SDK + JDK 17 gerekir.
+- CI, **kararlı araç setini** sabitler: `build-tools;34.0.0` + `platforms;android-34`, `targetSdk 34`.
+  (Preview `build-tools 37` / `platform 37.2-beta` bozuk APK üretiyordu → telefondaki "ayrıştırılamadı" hatası.)
+- Her derlemeden sonra `aapt2 dump badging` + dex/assets/imza kontrolü yapılır; APK "badging" çıktısı
+  `release/badging-<sürüm>.txt` olarak saklanır.
 - **SDK olmadan da üretilir:** GitHub Actions → **Build signed APK** (`android-apk.yml`).
   Sürüm yükseltmelerinde aynı imza şart → `ANDROID_KEYSTORE_BASE64` secret'ı ekle
   (`base64 -w0 ~/.asmr-release.jks`).

@@ -22,8 +22,8 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="$ROOT/../release"
 PKG="dev.tardigrad.rainbowasmr001"
-VERSION_NAME="1.0.0"
-VERSION_CODE="1"
+VERSION_NAME="${VERSION_NAME:-1.0.1}"
+VERSION_CODE="${VERSION_CODE:-2}"
 APP_NAME="RainbowASMR001"
 REMOTE="${REMOTE:-0}"
 KEYSTORE="${KEYSTORE:-$HOME/.asmr-release.jks}"
@@ -37,8 +37,17 @@ PLATFORM="$(ls -d "$SDK"/platforms/android-* 2>/dev/null | sort -V | tail -1 || 
 [ -n "$BT" ] || { echo "❌ Android build-tools bulunamadı ($SDK/build-tools)"; exit 1; }
 [ -n "$PLATFORM" ] || { echo "❌ Android platform bulunamadı ($SDK/platforms)"; exit 1; }
 API="${PLATFORM##*/android-}"
+# targetSdk: platform paketi "37.2-beta3" gibi olabilir → TAM SAYIYA indir (aksi halde APK ayrışmaz).
+API_NUM="$(echo "$API" | grep -o '^[0-9]\+' || true)"
+[ -n "$API_NUM" ] || API_NUM=34
+TARGET="${TARGET_SDK:-$API_NUM}"
+# Build-tools sürümü platformdan yeni olabilir; release için kararlı bir set seç.
+APKSIGNER="$APKSIGNER"; ZIPALIGN="$ZIPALIGN"; AAPT2="$AAPT2"; D8="$D8"
 command -v javac >/dev/null || { echo "❌ JDK (javac) yok"; exit 1; }
-echo "SDK: $SDK  build-tools: ${BT##*/}  API: $API"
+echo "SDK: $SDK  build-tools: ${BT##*/}  platform API: $API (targetSdk=$TARGET)"
+for t in "$AAPT2" "$D8" "$ZIPALIGN" "$APKSIGNER"; do
+  [ -x "$t" ] || { echo "❌ eksik araç: $t"; exit 1; }
+done
 
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
@@ -59,9 +68,16 @@ cat > "$WORK/AndroidManifest.xml" <<XML
     package="$PKG"
     android:versionCode="$VERSION_CODE"
     android:versionName="$VERSION_NAME">
-  <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="$API" />
+  <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="$TARGET" />
   <uses-permission android:name="android.permission.INTERNET" />
   <uses-feature android:glEsVersion="0x00020000" android:required="true" />
+  <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+  <supports-screens
+      android:smallScreens="true"
+      android:normalScreens="true"
+      android:largeScreens="true"
+      android:xlargeScreens="true"
+      android:anyDensity="true" />
   <application
       android:label="@string/app_name"
       android:icon="@mipmap/ic_launcher"
@@ -178,9 +194,9 @@ JAVA
 
 # ── 3) Derle: kaynaklar → dex → APK → hizala → imzala ─────────────────────────
 echo "→ aapt2 / link"
-"$BT/aapt2" compile --dir "$WORK/res" -o "$WORK/bin/res.zip"
+"$AAPT2" compile --dir "$WORK/res" -o "$WORK/bin/res.zip"
 mkdir -p "$WORK/gen"
-"$BT/aapt2" link -o "$WORK/bin/app-unsigned.apk" \
+"$AAPT2" link -o "$WORK/bin/app-unsigned.apk" \
   -I "$PLATFORM/android.jar" \
   --manifest "$WORK/AndroidManifest.xml" \
   -A "$WORK/assets" \
@@ -202,7 +218,7 @@ fi
 echo "   üretilen sınıflar: $(echo "$CLASSES" | tr '\n' ' ')"
 
 echo "→ d8"
-"$BT/d8" --release --min-api 24 --lib "$PLATFORM/android.jar" --output "$WORK/bin" \
+"$D8" --release --min-api 24 --lib "$PLATFORM/android.jar" --output "$WORK/bin" \
   $CLASSES 2>&1 | tee "$WORK/d8.log"
 # DİKKAT: `grep ... && { ... }` set -e altında grep başarısız olunca betiği öldürür.
 if grep -qi "error" "$WORK/d8.log"; then
@@ -211,19 +227,65 @@ fi
 ( cd "$WORK/bin" && zip -q -j -X app-unsigned.apk classes.dex )
 
 echo "→ zipalign + apksigner"
-[ -f "$KEYSTORE" ] || keytool -genkeypair -v -keystore "$KEYSTORE" -alias "$KEY_ALIAS" \
-  -keyalg RSA -keysize 4096 -validity 10000 \
-  -storepass "$KS_PASS" -keypass "$KS_PASS" \
-  -dname "CN=RainbowASMR001, OU=Studio, O=Tardigrad, L=Istanbul, C=TR"
+KS_TYPE="jks"
+if [ ! -f "$KEYSTORE" ]; then
+  if command -v keytool >/dev/null 2>&1; then
+    keytool -genkeypair -v -keystore "$KEYSTORE" -alias "$KEY_ALIAS" \
+      -keyalg RSA -keysize 4096 -validity 10000 \
+      -storepass "$KS_PASS" -keypass "$KS_PASS" \
+      -dname "CN=RainbowASMR001, OU=Studio, O=Tardigrad, L=Istanbul, C=TR"
+  elif command -v openssl >/dev/null 2>&1; then
+    # JDK yoksa: openssl ile PKCS#12 keystore (apksigner PKCS12'yi destekler)
+    echo "   keytool yok → openssl ile PKCS#12 anahtar üretiliyor"
+    KEYSTORE="${KEYSTORE%.jks}.p12"
+    openssl req -x509 -newkey rsa:4096 -sha256 -days 10000 -nodes \
+      -keyout "$WORK/key.pem" -out "$WORK/cert.pem" \
+      -subj "/CN=RainbowASMR001/OU=Studio/O=Tardigrad/L=Istanbul/C=TR" >/dev/null 2>&1
+    # OpenSSL 3 varsayılanı AES-256/PBKDF2 → apksigner okuyamaz. Önce -legacy dene, olmazsa düz.
+    openssl pkcs12 -export -legacy -inkey "$WORK/key.pem" -in "$WORK/cert.pem" \
+      -name "$KEY_ALIAS" -out "$KEYSTORE" -passout "pass:$KS_PASS" >/dev/null 2>&1 || \
+    openssl pkcs12 -export -keypbe PBE-SHA1-3DES -certpbe PBE-SHA1-3DES -macalg sha1 \
+      -inkey "$WORK/key.pem" -in "$WORK/cert.pem" \
+      -name "$KEY_ALIAS" -out "$KEYSTORE" -passout "pass:$KS_PASS" >/dev/null 2>&1 || \
+    openssl pkcs12 -export -inkey "$WORK/key.pem" -in "$WORK/cert.pem" \
+      -name "$KEY_ALIAS" -out "$KEYSTORE" -passout "pass:$KS_PASS" >/dev/null 2>&1
+    KS_TYPE="pkcs12"
+    [ -s "$KEYSTORE" ] || { echo "❌ PKCS#12 anahtar üretilemedi"; exit 1; }
+  else
+    echo "❌ Anahtar üretmek için keytool veya openssl gerekli"; exit 1
+  fi
+  echo "   anahtar: $KEYSTORE (tür: $KS_TYPE) — BU DOSYAYI SAKLA, güncellemeler aynı anahtarı ister"
+fi
 
 SUFFIX=""
 if [ "$REMOTE" = "1" ]; then SUFFIX="-remote"; fi
 APK="$OUT/${APP_NAME}-${VERSION_NAME}${SUFFIX}.apk"
-"$BT/zipalign" -f -p 4 "$WORK/bin/app-unsigned.apk" "$WORK/bin/app-aligned.apk"
-"$BT/apksigner" sign --ks "$KEYSTORE" --ks-key-alias "$KEY_ALIAS" \
+"$ZIPALIGN" -f -p 4 "$WORK/bin/app-unsigned.apk" "$WORK/bin/app-aligned.apk"
+"$APKSIGNER" sign --ks "$KEYSTORE" --ks-type "$KS_TYPE" --ks-key-alias "$KEY_ALIAS" \
   --ks-pass "pass:$KS_PASS" --key-pass "pass:$KS_PASS" \
+  --min-sdk-version 24 --v1-signing-enabled true --v2-signing-enabled true \
   --out "$APK" "$WORK/bin/app-aligned.apk"
-"$BT/apksigner" verify --print-certs "$APK" > "$WORK/verify.txt" 2>&1 && head -3 "$WORK/verify.txt"
+"$APKSIGNER" verify --print-certs "$APK" > "$WORK/verify.txt" 2>&1 && head -3 "$WORK/verify.txt"
+
+# ── 4) Yapısal doğrulama: "paket ayrıştırılamadı" hatalarını derleme anında yakala ──
+echo "→ doğrulama (manifest, dex, native lib, imza)"
+"$AAPT2" dump badging "$APK" > "$WORK/badging.txt" 2>&1 || true
+head -3 "$WORK/badging.txt"
+cp "$WORK/badging.txt" "$OUT/badging-${VERSION_NAME}.txt" 2>/dev/null || true
+grep -q "package: name='$PKG'" "$WORK/badging.txt" || { echo "❌ badging: paket adı okunamadı"; head -20 "$WORK/badging.txt"; exit 1; }
+SDKINT="$(grep -o "sdkVersion:'[0-9]*'" "$WORK/badging.txt" | head -1 || true)"
+echo "   $SDKINT"
+if grep -qi "targetSdkVersion:'" "$WORK/badging.txt" && ! grep -q "targetSdkVersion:'[0-9]\+'" "$WORK/badging.txt"; then
+  echo "❌ targetSdkVersion sayısal değil (Android paketi ayrıştıramaz):"; grep -i target "$WORK/badging.txt"; exit 1
+fi
+unzip -l "$APK" | grep -q "classes.dex" || { echo "❌ classes.dex yok"; exit 1; }
+unzip -l "$APK" | grep -q "assets/index.html" || { echo "❌ assets/index.html yok"; exit 1; }
+unzip -l "$APK" | grep -q "AndroidManifest.xml" || { echo "❌ AndroidManifest.xml yok"; exit 1; }
+if unzip -l "$APK" | grep -q "lib/.*\.so"; then
+  echo "   native lib: $(unzip -l "$APK" | grep -c "lib/.*\.so") dosya (ABI uyumu kontrol edilmeli)"
+fi
+"$APKSIGNER" verify "$APK" > /dev/null 2>&1 || { echo "❌ imza doğrulanamadı"; exit 1; }
+echo "   imza + içerik doğrulandı"
 
 echo "✅ APK hazır: $APK  ($(du -h "$APK" | cut -f1))"
 echo "   Yükle:  adb install -r \"$APK\""

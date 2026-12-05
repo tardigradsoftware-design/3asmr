@@ -64,6 +64,19 @@ Stack: **Remotion + React Three Fiber + Three.js**, ses tamamen sentetik (binaur
     JDK 9+ yasağı, d8'in class-file 65 reddi (→ `-source/-target 8`), d8'e sabit yol verilmesi
     (→ javac çıktısı listelenir), `grep -q && {}` set -e tuzağı.
 
+16. **APK 1.0.1 — "paket ayrıştırılamadı" düzeltmesi** (dal: APK imza/düzeltme turu):
+    - Kök neden: CI'da `build-tools 37.0.0` + `platform android-37.2-beta3` seçiliyordu ve
+      `targetSdkVersion` **sayısal değil** (`37.2-beta3`) yazılıyordu → Android paketi ayrıştıramıyor.
+    - Düzeltme: workflow kararlı seti indirip sabitliyor (`build-tools;34.0.0`, `platforms;android-34`),
+      preview sürümleri siliyor; script `targetSdk`'yi **tam sayıya** indiriyor (`TARGET_SDK`, varsayılan 34).
+    - Script artık derleme sonunda **kendini doğruluyor**: `aapt2 dump badging` (paket adı + sayısal
+      targetSdk), `classes.dex` / `assets/index.html` / `AndroidManifest.xml` var mı, `apksigner verify`.
+      Çıktı: `release/badging-<sürüm>.txt`.
+    - İmza: `scripts/make-keystore.sh` (keytool yoksa **openssl + PKCS#12**, `-legacy`/3DES şeması).
+      `apksigner` artık `--ks-type` alıyor (JKS/PKCS12), `--v1-signing-enabled`.
+    - Sürüm: `1.0.1` / versionCode `2` (eski 1.0.0 farklı imzayla derlendi → üzerine kurulamaz,
+      **1.0.0'ı kaldırıp 1.0.1'i kurmak gerekir**).
+
 ## 3. Bilinen tuzaklar (tekrar denemeyin)
 
 - `npx tsc` node_modules yokken çalışmaz → önce `npm ci`.
@@ -77,6 +90,12 @@ Stack: **Remotion + React Three Fiber + Three.js**, ses tamamen sentetik (binaur
 - MediaRecorder = VFR/takılma → yalnızca fallback.
 - **GitHub Actions log'ları Azure blob'da**; bu sandbox okuyamıyor (`EOF`). Çözüm: workflow hata anında
   son 60 satırı `::error` annotation olarak basıyor → `gh api .../check-runs/<job>/annotations`.
+- **Preview Android araçları bozuk APK üretir**: `build-tools 37` + `platform 37.2-beta3` →
+  `targetSdkVersion='37.2-beta3'` (sayısal değil) → telefonda "paket ayrıştırılamadı".
+  Kararlı set: `build-tools;34.0.0` + `platforms;android-34`, targetSdk 34.
+- OpenSSL 3 varsayılan PKCS#12 şeması (AES-256/PBKDF2) apksigner'da okunmaz → `-legacy` veya
+  `-keypbe PBE-SHA1-3DES -certpbe PBE-SHA1-3DES -macalg sha1`.
+- İmza değişirse Android güncellemeyi reddeder: eski sürümü kaldırmadan yeni APK kurulamaz.
 - **`workflow_dispatch` bu ortamda 403** ("Resource not accessible by integration") → CI'ı tag push ile tetikle.
 - `set -e` + `grep -q ... && {...}` = betik sessizce ölür; `if grep -q; then ... fi` kullan.
 - javac 21 → class file 65 → d8 reddeder; `-source 8 -target 8` şart. `-bootclasspath` JDK 9+'da yasak.

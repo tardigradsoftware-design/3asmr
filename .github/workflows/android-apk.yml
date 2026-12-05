@@ -33,7 +33,11 @@ jobs:
           cache: npm
           cache-dependency-path: template/package-lock.json
 
-      - uses: actions/setup-java@v4
+      # JDK gerekmiyor: imza anahtarı yoksa openssl ile PKCS#12 üretilir.
+      # (OpenSSL 3 varsayılanı AES-256/PBKDF2 → apksigner okuyamaz; PROVIDER=default ile eski şema.)
+      - name: JDK (opsiyonel, keytool için)
+        uses: actions/setup-java@v4
+        continue-on-error: true
         with:
           distribution: temurin
           java-version: "17"
@@ -49,9 +53,24 @@ jobs:
           ls "$ANDROID_HOME" || true
           if [ -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]; then
             yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
-            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "build-tools;34.0.0" "platforms;android-34" >/dev/null 2>&1 || true
+            # Kararlı set şart: "android-37 / build-tools 37" gibi preview araçlar bozuk APK üretebiliyor.
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install \
+              "platform-tools" "build-tools;34.0.0" "platforms;android-34" 2>&1 | tail -3
           fi
           ls "$ANDROID_HOME/build-tools" && ls "$ANDROID_HOME/platforms"
+
+      - name: Pin build-tools 34 + platform 34
+        run: |
+          SDK="$ANDROID_HOME"
+          if [ ! -d "$SDK/build-tools/34.0.0" ] || [ ! -d "$SDK/platforms/android-34" ]; then
+            echo "Kararlı set eksik, indiriliyor..."
+            yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
+            "$SDK/cmdline-tools/latest/bin/sdkmanager" --install "build-tools;34.0.0" "platforms;android-34"
+          fi
+          # make-apk.sh en yeni build-tools/platformu kendi seçiyor → preview sürümleri devre dışı bırak
+          rm -rf "$SDK/build-tools/"3[5-9]* 2>/dev/null || true
+          rm -rf "$SDK/platforms/android-"3[5-9]* 2>/dev/null || true
+          ls "$SDK/build-tools"; ls "$SDK/platforms"
 
       - name: Verify toolchain (build-tools, platform, JDK)
         run: |
@@ -86,6 +105,10 @@ jobs:
         working-directory: template
         env:
           REMOTE: ${{ github.event.inputs.remote_assets == 'true' && '1' || '0' }}
+          VERSION_NAME: "1.0.1"
+          VERSION_CODE: "2"
+          TARGET_SDK: "34"
+          OPENSSL_CONF: /dev/null
         run: |
           chmod +x scripts/make-apk.sh
           set -o pipefail
@@ -105,10 +128,17 @@ jobs:
             exit 1
           fi
 
+      - name: APK özeti (badging)
+        run: |
+          cat release/badging-*.txt | head -6 || true
+          ls -la release
+
       - uses: actions/upload-artifact@v4
         with:
           name: rainbowasmr001-apk
-          path: release/*.apk
+          path: |
+            release/*.apk
+            release/badging-*.txt
           retention-days: 30
 
       - name: Publish release
@@ -116,7 +146,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="v1.0.0"
-          NOTES="RainbowASMR001 stüdyosu — Android APK. Kur: dosyayı indir, 'bilinmeyen kaynaklara izin ver' seçeneğiyle yükle."
-          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "RainbowASMR001 1.0.0" --notes "$NOTES" || true
+          TAG="v1.0.1"
+          NOTES="RainbowASMR001 stüdyosu — Android APK (1.0.1). İçerik gömülü, çevrimdışı çalışır. Kur: dosyayı indir, 'bilinmeyen kaynaklara izin ver' seçeneğiyle yükle."
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "RainbowASMR001 1.0.1" --notes "$NOTES" || true
           gh release upload "$TAG" release/*.apk --clobber
