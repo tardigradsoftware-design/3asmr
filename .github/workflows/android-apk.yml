@@ -53,6 +53,18 @@ jobs:
           fi
           ls "$ANDROID_HOME/build-tools" && ls "$ANDROID_HOME/platforms"
 
+      - name: Verify toolchain (build-tools, platform, JDK)
+        run: |
+          BT="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
+          PL="$(ls -d "$ANDROID_HOME"/platforms/android-* | sort -V | tail -1)"
+          echo "build-tools: ${BT##*/} / platform: ${PL##*/}"
+          for t in aapt2 d8 zipalign apksigner; do
+            test -x "$BT/$t" || { echo "❌ $t yok"; exit 1; }
+            echo "✅ $t"
+          done
+          javac -version
+          command -v zip || (apt-get update -qq && apt-get install -y -qq zip)
+
       - name: Install deps + build web assets
         working-directory: template
         run: |
