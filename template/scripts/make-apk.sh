@@ -189,12 +189,13 @@ mkdir -p "$WORK/gen"
 
 echo "→ javac"
 mkdir -p "$WORK/classes"
-javac -source 17 -target 17 -Xlint:-options -bootclasspath "$PLATFORM/android.jar" \
-  -classpath "$PLATFORM/android.jar" -d "$WORK/classes" \
+# NOT: JDK 9+ ile -bootclasspath YASAK (exit 2). Sadece classpath olarak android.jar veriyoruz;
+# d8 zaten min-api 24 için bytecode'u yeniden yazıyor.
+javac -classpath "$PLATFORM/android.jar" -d "$WORK/classes" \
   $(find "$WORK/src" "$WORK/gen" -name '*.java')
 
 echo "→ d8"
-"$BT/d8" --release --min-api 24 --output "$WORK/bin" \
+"$BT/d8" --release --min-api 24 --lib "$PLATFORM/android.jar" --output "$WORK/bin" \
   "$WORK/classes/$PKG/MainActivity.class"
 ( cd "$WORK/bin" && zip -q -j -X app-unsigned.apk classes.dex )
 
@@ -204,7 +205,9 @@ echo "→ zipalign + apksigner"
   -storepass "$KS_PASS" -keypass "$KS_PASS" \
   -dname "CN=RainbowASMR001, OU=Studio, O=Tardigrad, L=Istanbul, C=TR"
 
-APK="$OUT/${APP_NAME}-${VERSION_NAME}$([ "$REMOTE" = "1" ] && echo "-remote").apk"
+SUFFIX=""
+if [ "$REMOTE" = "1" ]; then SUFFIX="-remote"; fi
+APK="$OUT/${APP_NAME}-${VERSION_NAME}${SUFFIX}.apk"
 "$BT/zipalign" -f -p 4 "$WORK/bin/app-unsigned.apk" "$WORK/bin/app-aligned.apk"
 "$BT/apksigner" sign --ks "$KEYSTORE" --ks-key-alias "$KEY_ALIAS" \
   --ks-pass "pass:$KS_PASS" --key-pass "pass:$KS_PASS" \
