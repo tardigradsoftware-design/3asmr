@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>3D Stüdyo Gezintisi — RainbowASMR001</title>
+<style>
+  body { margin:0; font-family:system-ui,sans-serif; background:#141210; color:#f7f1e8; }
+  header { padding:16px 24px; border-bottom:1px solid #2a2622; }
+  h1 { margin:0; font-size:17px; font-weight:600; }
+  p.sub { margin:6px 0 0; color:#a89f93; font-size:13px; }
+  a { color:#e9a83e; text-decoration:none; }
+  model-viewer { width:100%; height:72vh; background:#1a1714; border-bottom:1px solid #2a2622; }
+  .hint { padding:14px 24px; color:#c9c0b4; font-size:13px; }
+</style>
+<script type="module" src="https://unpkg.com/@google/model-viewer@3.5.0/dist/model-viewer.min.js"></script>
+</head>
+<body>
+  <header>
+    <h1>🎭 Blender Stüdyosu — 3D Gezinti (render yok)</h1>
+    <p class="sub">envtest sahnesi: kesim tahtası, katmanlı meyve, bıçak, stüdyo ışıkları ·
+      <a href="../preview.html">Galeri</a> · <a href="../">Canlı stüdyo</a></p>
+  </header>
+  <model-viewer
+    src="./studio.glb"
+    camera-controls
+    auto-rotate
+    rotation-per-second="16deg"
+    camera-orbit="30deg 72deg 3.2m"
+    shadow-intensity="1"
+    exposure="0.55"
+    alt="Blender stüdyosu sahnesi (katmanlı kesim testi)">
+    <div slot="progress-bar">Yükleniyor…</div>
+  </model-viewer>
+  <p class="hint">🖱️ Fareyle döndür · tekerlekle yakınlaş · sağ tıkla kaydır</p>
+</body>
+</html>

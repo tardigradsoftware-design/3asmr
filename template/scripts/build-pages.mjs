@@ -80,7 +80,7 @@ if (existsSync(PREVIEW_SRC)) {
 <body>
   <header>
     <h1>🌈 RainbowASMR001 — Blender Önizlemeleri</h1>
-    <p class="sub">Kesme video altyapısı test kareleri · <a href="./">Stüdyoya dön</a></p>
+    <p class="sub">Kesme video altyapısı test kareleri · <a href="./">Canlı stüdyo</a> · <a href="./preview/studio.html">🎭 Stüdyoyu 3D gez</a></p>
   </header>
   <main>
 ${cards || "    <p>Henüz kare yok.</p>"}

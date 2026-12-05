@@ -127,8 +127,21 @@ Stack: **Remotion + React Three Fiber + Three.js**, ses tamamen sentetik (binaur
     `build:pages`'te `dist-pages/preview/` altına kopyalanır + dinamik **`preview.html`** galerisi
     üretilir. Adres: `https://tardigradsoftware-design.github.io/3asmr/preview.html`
     (kareler `/preview/<dosya>.png`). Yeni kare ekle → push → otomatik yayınlanır.
+23. **3D stüdyo gezintisi (render'sız)**: `blender/export_scene.py` — envtest sahnesini
+    `import envtest` ile kurup GLB dışa aktarır (render, `__name__` korumasıyla atlanır).
+    `docs/preview/studio.glb` + `studio.html` (model-viewer, unpkg CDN) →
+    `…/3asmr/preview/studio.html` — tarayıcıda döndürerek stüdyoyu gez. Galeri başlığındaki
+    "🎭 Stüdyoyu 3D gez" linki de buraya bakar; "Canlı stüdyo" = Remotion/PWA kökü (`./`).
 
 ## 3. Bilinen tuzaklar (tekrar denemeyin)
+
+- **`_ctypes` yok (libffi'siz CPython)**: `pkg-config`/`ffi.h` olmadığından derlenen
+  CPython3.13'te `_ctypes` modülü atlanır → `bpy.ops.export_scene.gltf` çöker
+  (`io/exp/draco.py` vs.6 dosya `import ctypes` atıyor). Çözüm: **`blender/patch_gltf_ctypes.py`**
+  (venv kurulduktan bir kez koşulur, idempotent). Cycles render bu modülden etkilenmez.
+- **`.tc/` branch geçişinde silinebilir** (untracked): yeniden kurulum §4.2 +
+  **`blender/gen_stubs.py`** (repoda —7 stub'ı üretir, ilk seferde `IMPORT OK`) +
+  `blender/patch_gltf_ctypes.py` + `npm ci` (template/node_modules da silinir).
 
 - `npx tsc` node_modules yokken çalışmaz → önce `npm ci`.
 - `bash` içinde `cd template` sonrası `.tc/` yoksa heredoc patlar → `mkdir -p .tc`.
