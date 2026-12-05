@@ -1,7 +1,7 @@
 # DURUM — proje hafızası (canlı dosya)
 
 > **Bu dosya her çalışma turunun sonunda güncellenir.** Yeni bir asistan/sohbet buradan devam eder.
-> Son güncelleme: **2026-12-05** (UTC) · Branch: `arena/c22c5214-3asmr` · Base: `main @ 868d34b`
+> Son güncelleme: **2026-12-05** (UTC) · Branch: `arena/3daad4e1-3asmr` · Base: `main @ 5505c1f`
 
 ---
 
@@ -141,12 +141,13 @@ Stack: **Remotion + React Three Fiber + Three.js**, ses tamamen sentetik (binaur
 
 ## 4. Sıradaki iş (öncelik sırası)
 
-1. **Kalıcı Android imza anahtarı** → `ANDROID_KEYSTORE_BASE64` secret'ı (yoksa her APK farklı imzalanır,
-   güncellemede kullanıcı yeniden kurmak zorunda kalır). Üret: `keytool -genkeypair -keystore ~/.asmr-release.jks -alias asmr -keyalg RSA -keysize 4096 -validity 10000` → `base64 -w0` → secret.
-2. **APK'yı telefonda bir kez dene** → güncel sürüm: **1.0.5** (gerçek taramalar + gerçek kesit).
-   1.0.4'ten (veya aynı imzalı herhangi bir sürümden) üzerine kurulabilir; daha eskisi (1.0.0/1.0.1)
-   önce kaldırılmalı. Sorun çıkarsa: `REMOTE=1` küçük kabuk veya WebView ayarları (`mixedContent`,
-   `domStorage`).
+1. ~~Kalıcı Android imza anahtarı → `ANDROID_KEYSTORE_BASE64` secret'ı~~ — **2026-12-05 denendi,
+   403** ("Resource not accessible by integration"; bu ortamın token'ı secret yazamıyor — bkz. §3).
+   **Tekrar denemeyin.** İstenirse kullanıcı ekler: `Settings → Secrets and variables → Actions`,
+   ad `ANDROID_KEYSTORE_BASE64`, değer `base64 -w0 template/android/asmr-release.p12`.
+   Şimdilik yedek yol (`template/android/signing.json`) zaten çalışıyor; imza aynı kalıyor.
+2. ✅ **APK telefonda** — kullanıcı **1.0.5'i telefonuna kurdu** (2026-12-05), sorun bildirilmedi.
+   Gerekirse: `REMOTE=1` küçük kabuk veya WebView ayarları (`mixedContent`, `domStorage`).
 3. **Gerçek sosyal yükleme** — kullanıcıdan API anahtarları gerekli:
    `YOUTUBE_CLIENT_ID/SECRET/REFRESH_TOKEN`, `IG_USER_ID`, `IG_ACCESS_TOKEN`, `PUBLIC_VIDEO_BASE`.
    IG için Professional hesap + Facebook Sayfası + Meta app review; videolar public HTTPS adreste olmalı.
