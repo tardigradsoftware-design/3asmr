@@ -1,7 +1,7 @@
 # DURUM — proje hafızası (canlı dosya)
 
 > **Bu dosya her çalışma turunun sonunda güncellenir.** Yeni bir asistan/sohbet buradan devam eder.
-> Son güncelleme: **2026-12-05** (UTC) · Branch: `arena/3daad4e1-3asmr` · Base: `main @ 5505c1f`
+> Son güncelleme: **2026-12-05** (UTC) · Branch: `arena/3e717c51-3asmr` · Base: `main @ c3701da`
 
 ---
 
@@ -181,3 +181,5 @@ node -e "const s=require('fs').readFileSync('public/index.html','utf8');console.
 
 Son doğrulama: `tsc` ✅ · `build:html` ✅ (1125.5 KB) · `build:pages` ✅ (58 MB, gerçek kesit PR #20) ·
 deploy **success** · APK **1.0.5** CI **success**.
+Sürüm eşitliği (2026-12-05): `v1.0.5` ↔ `main` arasında `template/` + `.github/` farkı **0 dosya**
+(PR #22–26 yalnızca docs/ses) → **bump gerekmedi**; telefondaki 1.0.5 = en güncel sürüm.
