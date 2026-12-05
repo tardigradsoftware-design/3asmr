@@ -125,7 +125,10 @@ scene.render.filepath = OUT
 scene.render.image_settings.file_format = "PNG"
 scene.view_settings.view_transform = "Standard"
 
-os.makedirs("blender/out", exist_ok=True)
-print(f"RENDER başlıyor: {W}x{H}, {SAMPLES} sample, Cycles CPU …")
-bpy.ops.render.render(write_still=True)
-print(f"BİTTİ -> {OUT}")
+# Render yalnızca doğrudan çalıştırılınca — export_scene.py import edince sahne
+# kurulur ama render ATLANIR (GLB dışa aktarma render gerektirmez).
+if __name__ == "__main__":
+    os.makedirs("blender/out", exist_ok=True)
+    print(f"RENDER başlıyor: {W}x{H}, {SAMPLES} sample, Cycles CPU …")
+    bpy.ops.render.render(write_still=True)
+    print(f"BİTTİ -> {OUT}")
