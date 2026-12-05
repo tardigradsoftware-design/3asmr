@@ -1,0 +1,115 @@
+# DURUM — proje hafızası (canlı dosya)
+
+> **Bu dosya her çalışma turunun sonunda güncellenir.** Yeni bir asistan/sohbet buradan devam eder.
+> Son güncelleme: **2026-12-05** (UTC) · Branch: `arena/7e4b2685-3asmr` · Base: `main @ 3075dcd`
+
+---
+
+## 1. Proje nedir
+
+`RainbowASMR001` — tarayıcıda çalışan, **tek dosyalık 3D ASMR kesme stüdyosu**.
+Dikey **9:16** kısa videolar üretir: "How many cuts can a ___ take? 10 → 1000".
+Stack: **Remotion + React Three Fiber + Three.js**, ses tamamen sentetik (binaural ASMR chop).
+
+| | |
+| --- | --- |
+| Canlı site | https://tardigradsoftware-design.github.io/3asmr/ |
+| Tek dosya HTML | `RainbowASMR001-Studio.html` (~1.1 MB, kök dizin) |
+| Yayın klasörü | `template/dist-pages/` (index.html + assets/ + scans/ ≈ 57 MB) |
+| Repo | `tardigradsoftware-design/3asmr` (public) |
+| Deploy | GitHub Actions → Pages (`deploy-pages.yml`, her push'ta) |
+
+---
+
+## 2. Biten işler (hepsi `main`'de, canlıda)
+
+1. **Google Drive + Notion bağlantısı** — proje dosyaları erişilebilir.
+2. **Remotion + standalone stüdyo** — tek HTML, kurulumsuz.
+3. **21 gerçek CC0 fotogrametri tarama** (`template/public/scans/foods/`): apple, avocado, carrotcake,
+   cinnamonroll, cookie, croissant, cucumber, kiwi, lemon, lime, lychee, mango, muffin, onion, pear,
+   pomegranate, seedbread, sourdough, strawberrycake, sweetpotato, watermelon + `board/`, `marble/`, `env/`.
+4. **Tüm seçim alanları görünür** (mobil öncelikli sekmeler: 🍉 Gıda · ✨ FX · 🎨 Görünüm · 📦 Meta · ⬇️ Dışa).
+5. **Parlama/flaş yok** — tone mapping + ışık seviyeleri sabitlendi.
+6. **Akıcı önizleme** — Chrome RAM şişmesi giderildi (kaynak dispose, doku LRU).
+7. **GitHub Pages yayını** — workflow + 404 + `_headers`.
+8. **CFR dışa aktarma** — MediaRecorder yalnızca fallback; asıl yol kare-hassas encoder.
+9. **Sekmeli / mobil UI** — kompakt menü, tüm alanlar erişilebilir.
+10. **A/V senkronizasyon düzeltmesi** — `exactSamples` kare-hassas ses, chop −6 ms, head/tail fade.
+    Ölçülen drift: **0.00 ms** (30s / 60s / 80s + tüm dilim modları).
+11. **Dikişsiz döngü** — `loopRamp()`, endpoint ramp; loop simT farkı **0.058 s**.
+12. **Dilim sayısı seçmeli kısa videolar** — `SLICE_PRESETS = [12, 24, 36, 64, 90, 120, 240, 450, 750, 1500]`,
+    hook yok, tek tur. Süreler: 12→4.0s, 24→5.0s, 36→5.5s, 64→6.5s, 90→7.5s, 120→8.5s, 240→9.0s.
+13. **Planlı sosyal medya paylaşımı** (PR #4, merge `3075dcd`):
+    - `template/src/engine/socialPlanner.ts` — platform × video planı, TZ→UTC (DST güvenli),
+      YouTube `private`+`publishAt`, Instagram container→publish zamanı, `.ics` takvim, worker manifest.
+    - `template/scripts/publish-worker.ts` — gerçek yükleyici (`npm run publish`), `--dry-run`,
+      durum dosyası ile **asla iki kez paylaşmaz**.
+    - `.github/workflows/publish.yml` — 10 dakikalık cron (varsayılan dry-run).
+    - Stüdyoda **📦 Meta → 🗓️ Planlı Paylaşım** kartı (tarih/saat/kadans/adet/platform/public URL).
+
+14. **PWA / kurulabilir uygulama** (`template/public/manifest.webmanifest`, `sw.js`, `icons/`):
+    - Manifest: `/3asmr/manifest.webmanifest` · SW: `/3asmr/sw.js` · ikonlar `/icons/*`
+    - HTML/JS **network-first**, `scans/*` **cache-first** (immutable), ikonlar cache-first + arka plan tazeleme.
+    - `build-standalone.mjs` `<head>`ine manifest + apple-touch-icon + tema; gövdeye SW kaydı ve
+      "📲 Ana ekrana ekle" ipucu (beforeinstallprompt) eklendi.
+    - `build-pages.mjs` manifest/sw/icons/fonts kopyalar; `_headers` MIME + cache kuralları.
+    - Doğrulama: yerel sunucuda `manifest 200/1380B`, `sw 200/3184B`, `icon-192 200/19253B`, `node --check sw.js` ✅.
+15. **Android APK hattı** (`template/scripts/make-apk.sh` + `.github/workflows/android-apk.yml`):
+    Java WebView kabuğu (tam ekran, WebGL, `file:///android_asset/index.html`), aapt2 → javac → d8 →
+    zipalign → apksigner. `REMOTE=1` ile küçük kabuk. **Sandbox'ta Android SDK/JDK yok → APK
+    GitHub Actions'ta derlenir** (workflow_dispatch veya `v*` tag). Kalıcı imza: `ANDROID_KEYSTORE_BASE64`.
+    ⚠️ Script burada hiç derlenmedi (SDK yok), CI'da ilk çalıştırmada doğrulanmalı.
+
+## 3. Bilinen tuzaklar (tekrar denemeyin)
+
+- `npx tsc` node_modules yokken çalışmaz → önce `npm ci`.
+- `bash` içinde `cd template` sonrası `.tc/` yoksa heredoc patlar → `mkdir -p .tc`.
+- `tsc` çıkış kodu `| tail` ile kaybolur → `echo ${PIPESTATUS[0]}`.
+- **Playwright yok** → DOM doğrulaması `node -e` + `grep` ile yapılır.
+- Sandbox `github.io`'ya çıkamaz (exit 35); Cloudflare reddedildi, sadece GitHub Pages.
+- GitHub TLS kesintisinde `gh`/`git` EOF verir: **2–3 denemeden sonra dur ve kullanıcıya söyle**
+  (2026-12-04'te bu yüzden ~1 saat boşa harcandı).
+- Instagram Graph API'de `publish_at` **yok**; container 24 saatte `EXPIRED` → günler önceden hazırlama fikri çalışmaz.
+- MediaRecorder = VFR/takılma → yalnızca fallback.
+
+---
+
+## 4. Sıradaki iş (öncelik sırası)
+
+1. **APK'yı CI'da bir kez derle** → Actions → *Build signed APK* → Run workflow.
+   Script burada denenemedi (SDK yok). Hata çıkarsa düzeltilecek tek yer: `template/scripts/make-apk.sh`.
+   Not: CI, `dist-pages/` içine `.gitignore`'a takılmadan erişmeli — build adımı onu kendisi üretiyor.
+2. **Kalıcı Android imza anahtarı** → `ANDROID_KEYSTORE_BASE64` secret'ı (yoksa her APK farklı imzalanır,
+   güncellemede kullanıcı yeniden kurmak zorunda kalır).
+3. **Gerçek sosyal yükleme** — kullanıcıdan API anahtarları gerekli:
+   `YOUTUBE_CLIENT_ID/SECRET/REFRESH_TOKEN`, `IG_USER_ID`, `IG_ACCESS_TOKEN`, `PUBLIC_VIDEO_BASE`.
+   IG için Professional hesap + Facebook Sayfası + Meta app review; videolar public HTTPS adreste olmalı.
+4. **F-Droid** — kendi imzalı APK hazır olduktan sonra istenirse: `fdroiddata` MR + `LICENSE` + metadata
+   (`fastlane/metadata/android/...`) + tag'li sürümler. Ana depo şartları `docs/KARARLAR.md` #7'de.
+
+---
+
+## 5. Notion aynası (depoya erişim kesilirse)
+
+Ayna **kuruldu**: https://app.notion.com/p/RainbowASMR001-Proje-Durumu-42db6cc8b0d781a1bcadf2f7217fbc45
+(page_id `42db6cc8-b0d7-81a1-bcad-f2f7217fbc45`)
+
+- Tek doğru kaynak: **bu dosya** (`docs/DURUM.md`). Notion ikincildir.
+- **Her tur sonunda**: repo commit'lenir; depo/gh erişimi hata verirse aynı özet Notion sayfasına
+  `append_block_children` ile yazılır ve link kullanıcıya sesli + yazılı verilir.
+- Depo erişimi 2–3 denemede düzelmezse: dur, Notion'a yaz, kullanıcıya söyle (boşa tekrar deneme).
+
+---
+
+## 6. Hızlı doğrulama
+
+```bash
+cd template
+npm ci
+npm run typecheck                     # tsc --noEmit, temiz olmalı
+npm run build:html                    # tek dosyalık HTML
+npm run build:pages                   # yayın klasörü
+node -e "const s=require('fs').readFileSync('public/index.html','utf8');console.log(s.length)"
+```
+
+Son doğrulama: `tsc` ✅ · `build:html` ✅ (1125.5 KB) · `build:pages` ✅ (57 MB) · deploy **success**.

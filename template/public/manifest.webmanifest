@@ -1,0 +1,35 @@
+{
+  "name": "RainbowASMR001 — Sinematik ASMR Stüdyosu",
+  "short_name": "ASMR 001",
+  "description": "Tarayıcıda çalışan 3D ASMR kesme stüdyosu: gerçek CC0 fotogrametri taramaları, dikey 9:16 kısa video üretimi, tamamen sentetik binaural ses.",
+  "lang": "tr",
+  "dir": "ltr",
+  "start_url": "./?source=pwa",
+  "scope": "./",
+  "id": "/3asmr/",
+  "display": "standalone",
+  "display_override": ["window-controls-overlay", "standalone", "minimal-ui"],
+  "orientation": "any",
+  "background_color": "#0f0e0d",
+  "theme_color": "#0f0e0d",
+  "categories": ["video", "entertainment", "graphics"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "icons/icon-1024.png", "sizes": "1024x1024", "type": "image/png", "purpose": "any" }
+  ],
+  "shortcuts": [
+    {
+      "name": "Yeni video (stüdyo)",
+      "short_name": "Stüdyo",
+      "url": "./?source=pwa&tab=food"
+    },
+    {
+      "name": "Dışa aktarma sekmesi",
+      "short_name": "Dışa",
+      "url": "./?source=pwa&tab=export"
+    }
+  ]
+}

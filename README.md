@@ -76,3 +76,51 @@ npm run publish -- --plan out/publish-plan.json             # gerçek yükleme
   paylaşımdan ~15 dk önce açar, `FINISHED` olunca `media_publish` çağırır.
   Professional (Business/Creator) hesap + Facebook Sayfası + `instagram_business_content_publish` izni şart.
   24 saatlik kayan pencerede ~50 gönderi sınırı var.
+
+## 🧠 Hafıza / devir (yeni sohbet veya başka AI)
+
+Bu depo **kendi hafızasını taşır**. Yeni bir sohbette / başka bir asistanla tek cümle yeter:
+
+> *"AGENTS.md ve docs/DURUM.md oku, devam et."*
+
+| Dosya | İçerik |
+| --- | --- |
+| `AGENTS.md` | Zorunlu çalışma kuralları (sesli cevap, plansız iş yok, takılınca söyle) |
+| `docs/DURUM.md` | Canlı durum: biten işler, tuzaklar, sıradaki adım |
+| `docs/KARARLAR.md` | Kararlar + gerekçeleri (reddedilen yollar) |
+
+Notion aynası (depo erişilemezse): https://app.notion.com/p/RainbowASMR001-Proje-Durumu-42db6cc8b0d781a1bcadf2f7217fbc45
+
+## 📲 Kurulabilir uygulama (PWA) ve Android APK
+
+### PWA — hiçbir mağaza gerekmez
+Site artık **kurulabilir**: `template/public/manifest.webmanifest` + `template/public/sw.js` + `template/public/icons/`.
+
+| Ne | Nerede |
+| --- | --- |
+| Manifest | https://tardigradsoftware-design.github.io/3asmr/manifest.webmanifest |
+| Service worker | https://tardigradsoftware-design.github.io/3asmr/sw.js |
+| İkonlar | `/icons/icon-192.png`, `/icons/icon-512.png`, `/icons/apple-touch-icon.png` |
+
+- Android/Chrome: sayfa altında "📲 Stüdyoyu ana ekrana ekle" ipucu çıkar → **Ekle**.
+- iPhone/Safari: Paylaş → **Ana Ekrana Ekle**.
+- Kurulunca tam ekran açılır; kabuk çevrimdışı çalışır, `scans/` bir kez indirildikten sonra önbellekten gelir.
+- Strateji: HTML/JS network-first, `scans/*` cache-first (immutable), ikonlar cache-first + arka plan tazeleme.
+
+Önbelleği temizlemek için `sw.js` içindeki `VERSION` değerini artır (örn. `asmr-v2`).
+
+### Android APK (F-Droid yerine kendi imzalı)
+`template/scripts/make-apk.sh` — Java WebView kabuğu, WebGL tam ekran, `dist-pages/` varlıkları `assets/` içine gömülür.
+
+```bash
+cd template
+./scripts/make-apk.sh            # tam (varlıklar gömülü, ~55 MB, çevrimdışı çalışır)
+REMOTE=1 ./scripts/make-apk.sh   # küçük kabuk (~1 MB, varlıklar siteden)
+```
+
+- Yerelde Android SDK + JDK 17 gerekir.
+- **SDK olmadan da üretilir:** GitHub Actions → **Build signed APK** (`android-apk.yml`).
+  Sürüm yükseltmelerinde aynı imza şart → `ANDROID_KEYSTORE_BASE64` secret'ı ekle
+  (`base64 -w0 ~/.asmr-release.jks`).
+- Neden F-Droid değil: ana depo Gradle + %100 FOSS + ≥3 ay geçmiş + haftalarca inceleme ister ve
+  "siteyi saran boş kabuk" kabul etmez. Kendi imzalı APK + GitHub Releases aynı işi görür.

@@ -39,6 +39,12 @@ spawnSync("cp", ["-f", html, join(OUT, "assets/studio.html")]);
 spawnSync("cp", ["-f", html, join(OUT, "404.html")]);
 copyTree(join(ROOT, "public/scans"), join(OUT, "scans"));
 
+// 2b) PWA dosyaları: manifest + ikonlar + service worker (ana ekrana ekle / çevrimdışı)
+spawnSync("cp", ["-f", join(ROOT, "public/manifest.webmanifest"), join(OUT, "manifest.webmanifest")]);
+spawnSync("cp", ["-f", join(ROOT, "public/sw.js"), join(OUT, "sw.js")]);
+copyTree(join(ROOT, "public/icons"), join(OUT, "icons"));
+copyTree(join(ROOT, "public/fonts"), join(OUT, "fonts"));
+
 // 3) Hosting config: long cache on the heavy scans, no-cache on the HTML shell
 const headers = `/*
   X-Content-Type-Options: nosniff
@@ -54,6 +60,19 @@ const headers = `/*
 /scans/*
   Cache-Control: public, max-age=31536000, immutable
   Access-Control-Allow-Origin: *
+
+/icons/*
+  Cache-Control: public, max-age=2592000
+
+/fonts/*
+  Cache-Control: public, max-age=2592000
+
+/manifest.webmanifest
+  Content-Type: application/manifest+json
+  Cache-Control: public, max-age=3600
+
+/sw.js
+  Cache-Control: public, max-age=0, must-revalidate
 `;
 writeFileSync(join(OUT, "_headers"), headers, "utf-8");
 writeFileSync(join(OUT, "_redirects"), "/* /index.html 200\n", "utf-8");
@@ -70,3 +89,4 @@ function dirSize(p) {
 }
 console.log(`\n✅ Static publish folder ready: ${relative(ROOT, OUT)}/  (${dirSize(OUT)})`);
 console.log("   index.html + assets/studio.html + scans/ (54 MB of real CC0 photogrammetry)");
+console.log("   + manifest.webmanifest, sw.js, icons/, fonts/  (kurulabilir uygulama / çevrimdışı)");

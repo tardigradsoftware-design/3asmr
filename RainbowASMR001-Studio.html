@@ -4,7 +4,18 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#0f0e0d" />
+  <meta name="color-scheme" content="dark" />
+  <meta name="description" content="Tarayıcıda çalışan 3D ASMR kesme stüdyosu — gerçek CC0 fotogrametri taramalar, dikey 9:16 kısa video." />
   <title>RainbowASMR001 — Sinematik ASMR Stüdyosu</title>
+  <!-- ── Kurulabilir uygulama (PWA): ana ekrana ekle + çevrimdışı kabuk ── -->
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+  <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png" />
+  <link rel="icon" type="image/png" sizes="16x16" href="icons/favicon-16.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="ASMR 001" />
   <style>
     :root {
       --bg: #0f0e0d;
@@ -5260,5 +5271,36 @@ three/build/three.module.js:
    *)
 */
 </script>
+  <script>
+    /* Service worker: yalnızca http(s) üzerinde ve destekleyen tarayıcıda kayıt (file:// çalışmaz). */
+    if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+      window.addEventListener("load", function () {
+        navigator.serviceWorker.register("sw.js").catch(function (e) {
+          console.warn("SW kaydı başarısız:", e && e.message);
+        });
+      });
+    }
+    /* Küçük "Ana ekrana ekle" ipucu: kurulabilir + henüz kurulmamış + mobil ise bir kez göster. */
+    (function () {
+      var standalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone;
+      if (standalone || localStorage.getItem("asmr-install-hint") === "off") return;
+      window.addEventListener("beforeinstallprompt", function (e) {
+        e.preventDefault();
+        var bar = document.createElement("div");
+        bar.id = "installHint";
+        bar.style.cssText = "position:fixed;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom,0px));z-index:9999;display:flex;gap:8px;align-items:center;padding:9px 11px;border-radius:12px;background:#171513;border:1px solid rgba(212,175,122,.35);box-shadow:0 8px 24px rgba(0,0,0,.45);font:12.5px system-ui,sans-serif;color:#f4f1ec";
+        bar.innerHTML = '<span style="flex:1">📲 Stüdyoyu ana ekrana ekle — tam ekran ve çevrimdışı açılır.</span>';
+        var go = document.createElement("button");
+        go.textContent = "Ekle";
+        go.style.cssText = "padding:7px 11px;border-radius:9px;border:0;background:#d4af7a;color:#1b1712;font-weight:700;font-size:12px";
+        var no = document.createElement("button");
+        no.textContent = "✕";
+        no.style.cssText = "padding:7px 9px;border-radius:9px;border:1px solid rgba(255,255,255,.14);background:transparent;color:#a89f93";
+        go.onclick = function () { e.prompt(); bar.remove(); localStorage.setItem("asmr-install-hint", "off"); };
+        no.onclick = function () { bar.remove(); localStorage.setItem("asmr-install-hint", "off"); };
+        bar.appendChild(go); bar.appendChild(no); document.body.appendChild(bar);
+      });
+    })();
+  </script>
 </body>
 </html>
