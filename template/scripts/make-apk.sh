@@ -191,12 +191,14 @@ echo "→ javac"
 mkdir -p "$WORK/classes"
 # NOT: JDK 9+ ile -bootclasspath YASAK (exit 2). Sadece classpath olarak android.jar veriyoruz;
 # d8 zaten min-api 24 için bytecode'u yeniden yazıyor.
-javac -classpath "$PLATFORM/android.jar" -d "$WORK/classes" \
-  $(find "$WORK/src" "$WORK/gen" -name '*.java')
+# Java 8 bytecode hedefle: d8'in desteklediği sürüm bu; lambda'ları d8 desugar eder.
+javac -source 8 -target 8 -Xlint:-options -classpath "$PLATFORM/android.jar" \
+  -d "$WORK/classes" $(find "$WORK/src" "$WORK/gen" -name '*.java')
 
 echo "→ d8"
 "$BT/d8" --release --min-api 24 --lib "$PLATFORM/android.jar" --output "$WORK/bin" \
-  "$WORK/classes/$PKG/MainActivity.class"
+  "$WORK/classes/$PKG/MainActivity.class" 2>&1 | tee "$WORK/d8.log"
+grep -qi "error" "$WORK/d8.log" && { echo "❌ d8 hata verdi:"; cat "$WORK/d8.log"; exit 1; }
 ( cd "$WORK/bin" && zip -q -j -X app-unsigned.apk classes.dex )
 
 echo "→ zipalign + apksigner"
