@@ -32,6 +32,7 @@
     "build:html": "node scripts/build-standalone.mjs",
     "typecheck": "tsc --noEmit",
     "preview": "npm run audio && remotion render src/index.ts CutsVideo out/preview.mp4 --scale=0.5 --gl=angle --timeout=240000 --codec=h264 --crf=20",
-    "build:pages": "node scripts/build-pages.mjs"
+    "build:pages": "node scripts/build-pages.mjs",
+    "publish": "tsx scripts/publish-worker.ts"
   }
 }
