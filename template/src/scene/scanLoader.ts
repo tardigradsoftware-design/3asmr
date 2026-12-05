@@ -12,6 +12,7 @@ import { OBJLoader } from "three/examples/jsm/loaders/OBJLoader.js";
 import { RGBELoader } from "three/examples/jsm/loaders/RGBELoader.js";
 import { Food } from "../engine/foods";
 import { FoodUniforms, injectScanSlicingShader } from "./Food";
+import { buildScanVolume, ScanVolume } from "./scanVolume";
 
 const gltfLoader = new GLTFLoader();
 const objLoader = new OBJLoader();
@@ -36,6 +37,8 @@ function loadTexAsync(url: string, srgb = false): Promise<THREE.Texture | null> 
 export type LoadedFoodScan = {
   geometry: THREE.BufferGeometry;
   baseMaterial: THREE.MeshPhysicalMaterial;
+  /** Taramanın kendi geometrisinden çıkarılan katı hacim (gerçek kesit için) */
+  volume: ScanVolume;
   bounds: { min: [number, number, number]; max: [number, number, number]; size: [number, number, number] };
 };
 
@@ -256,9 +259,14 @@ export function loadRealFoodScan(food: Food, baseUrl = ""): Promise<LoadedFoodSc
     rawGeo.computeBoundingBox();
     const bb = rawGeo.boundingBox!;
 
+    // Gerçek kesit kaynağı: kabuğun kendisinden katı hacim çıkar.
+    // ~60 ms (4 bin üçgen) → yükleme sırasında bir kez; scrub sırasında ek maliyet yok.
+    const volume = buildScanVolume(rawGeo, { res: 96, slices: 48 });
+
     return {
       geometry: rawGeo,
       baseMaterial: baseMat,
+      volume,
       bounds: {
         min: [bb.min.x, Math.max(0, bb.min.y), bb.min.z],
         max: [bb.max.x, bb.max.y, bb.max.z],

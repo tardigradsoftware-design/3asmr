@@ -49,6 +49,7 @@ import {
   encodeAudioInto,
 } from "./engine/exporter";
 import { partGeometry, makePartMaterial, makeCapMaterial, FoodUniforms } from "./scene/Food";
+import { createSliceCap, SliceCap } from "./scene/sliceCap";
 import {
   loadRealStudioHDRI,
   loadRealScannedBoard,
@@ -300,6 +301,8 @@ class ASMRStudioEngine {
   stageGroup = new THREE.Group();
   foodUniforms!: FoodUniforms;
   capMesh!: THREE.Mesh;
+  /** Gerçek (taramadan türetilmiş) kesit kapağı — hazır olunca prosedürel olanı devre dışı bırakır */
+  sliceCap: SliceCap | null = null;
   juiceMesh!: THREE.Mesh;
   juiceMat!: THREE.MeshPhysicalMaterial;
   dropletGroup!: THREE.Group;
@@ -639,6 +642,30 @@ class ASMRStudioEngine {
         const realScanMesh = buildSlicableScanMesh(loadedFood, this.foodUniforms, targetFood.key);
         realScanMesh.userData.sharedGeo = true;
         foodMeshHolder.add(realScanMesh);
+
+        // ── GERÇEK kesit: taramanın hacminden silüet + doku ──────────────────
+        // Prosedürel boyalı elips kapanır; yerine gerçek kesit gelir.
+        const sb = loadedFood.bounds;
+        if (this.sliceCap) {
+          this.stageGroup.remove(this.sliceCap.mesh);
+          this.sliceCap.dispose();
+        }
+        const sliceCols = this.sliceColors(targetFood);
+        this.sliceCap = createSliceCap(
+          loadedFood.volume,
+          sliceCols,
+          {
+            seed: this.variant.seed & 0xffff,
+            wet: targetFood.sfx === "juicy" || targetFood.sfx === "crisp",
+            area: { minX: sb.min[0], maxX: sb.max[0], minY: sb.min[1], maxY: sb.max[1] },
+            segments: sliceCols.segments,
+            arils: sliceCols.arils ?? 0,
+          },
+        );
+        if (this.sliceCap.ready) {
+          this.stageGroup.add(this.sliceCap.mesh);
+          this.capMesh.visible = false; // prosedürel yedek kapanır
+        }
       }
 
       if (loadedBoard) {
@@ -664,6 +691,87 @@ class ASMRStudioEngine {
 
       this.onAsyncAssetReady?.();
     });
+  }
+
+  /**
+   * Kesit renkleri — meyvenin gerçek anatomisinden (parts sırası: dış → iç).
+   * three/meyve tipine göre ek katmanlar: turunçgilde albedo (beyaz), kivide çekirdek halkası,
+   * karpuzda beyaz kabuk + kırmızı iç, elmada ince kabuk + çekirdek evi.
+   */
+  private sliceColors(food: Food): {
+    rind: string;
+    flesh: string;
+    pith?: string;
+    ring?: string;
+    ringR?: number;
+    core?: string;
+    rindT: number;
+    segments: number;
+    arils?: number;
+  } {
+    const parts = food.parts;
+    const outer = parts[0];
+    const byDepth = [...parts].sort((a, b) => a.skinT - b.skinT);
+    const inner = byDepth[byDepth.length - 1];
+    const key = food.key;
+
+    // Kabuk kalınlığı: taramanın ölçeğine göre makul aralık
+    const rindT = Math.min(0.3, Math.max(0.08, (outer.skinT || 0.1) * 1.1));
+
+    const base = {
+      rind: outer.skin,
+      flesh: inner.skinT >= 0.4 ? inner.inner : inner.skin,
+      rindT,
+      segments: 0,
+    };
+
+    switch (key) {
+      case "lemon":
+      case "lime":
+        return { ...base, rind: outer.skin, flesh: inner.skin, pith: outer.inner, rindT: 0.17, segments: 9 };
+      case "kiwi":
+        return {
+          ...base,
+          rind: outer.skin,
+          flesh: parts[2]?.skin ?? inner.skin,
+          ring: parts[1]?.skin ?? "#211c12",
+          ringR: 0.42,
+          core: parts[2]?.inner ?? "#e9eecb",
+          rindT: 0.1,
+          segments: 0,
+        };
+      case "watermelon":
+        return {
+          ...base,
+          rind: outer.skin,
+          pith: outer.inner,
+          flesh: parts[1]?.skin ?? "#c9242d",
+          core: parts[2]?.skin ?? "#f3d8dd",
+          rindT: 0.16,
+          segments: 0,
+        };
+      case "pomegranate":
+        return {
+          ...base,
+          rind: outer.skin,
+          pith: outer.inner,
+          flesh: parts[1]?.skin ?? "#b3232f",
+          rindT: 0.15,
+          segments: 0,
+          arils: 6,
+        };
+      case "apple":
+        return {
+          ...base,
+          rind: outer.skin,
+          flesh: outer.inner,
+          core: parts[1]?.skin,
+          rindT: 0.075,
+          segments: 0,
+        };
+      default:
+        return base;
+    }
   }
 
   private ensureRoundCubes(roundIdx: number) {
@@ -806,8 +914,15 @@ class ASMRStudioEngine {
       this.foodUniforms.uAx.value[2].set(b.min[2], b.size[2], r.n[2], done[2]);
       const clip = geo.meshClip(done[2]);
       this.foodUniforms.uClipZ.value = clip;
-      this.capMesh.visible = clip < b.max[2] && clip > b.min[2];
-      this.capMesh.position.set(0, 0, clip);
+      if (this.sliceCap && this.sliceCap.ready) {
+        // Gerçek kesit: silüet taramanın hacminden, dilim başına doku önbellekli
+        this.capMesh.visible = false;
+        this.sliceCap.mesh.visible = clip < b.max[2] && clip > b.min[2];
+        this.sliceCap.updateForZ(clip);
+      } else {
+        this.capMesh.visible = clip < b.max[2] && clip > b.min[2];
+        this.capMesh.position.set(0, 0, clip);
+      }
 
       // Feature #4: Wet Blade Residue accumulating across the round
       const resAmt = this.features.bladeResidue ? Math.min(1, cutProgress * 1.35) : 0;
