@@ -16,3 +16,6 @@
 | 9 | **Cevapsız iş yapılmaz**: önce plan, sonra onay, sonra tek adım | Kullanıcı açıkça istedi (onaysız merge denemesi krizi) | 2026-12-05 |
 | 10 | **Her cevap sesli** (`audio/*.mp3` + `present_file`) | Kullanıcının gözlüğü yanında değil | 2026-12-04 |
 | 11 | **Hafıza depoda**: `AGENTS.md` + `docs/DURUM.md` + `docs/KARARLAR.md` | Sohbet/model değişse de devam edilebilsin; Notion ikincil ayna | 2026-12-05 |
+| 12 | **Kurulabilirlik önce PWA**, sonra kendi imzalı APK | Mağaza onayı yok, aynı kod tabanı; APK gerçekten gerekiyorsa WebView kabuğu yeter (F-Droid ana deposu şartları ağır) | 2026-12-05 |
+| 13 | **APK, GitHub Actions'ta derlenir** (yerelde değil) | Sandbox'ta Android SDK/JDK yok; ayrıca imza anahtarı secret'ta kalır | 2026-12-05 |
+| 14 | **`scans/*` cache-first, HTML network-first** | 54 MB tarama değişmez → tekrar indirmenin anlamı yok; HTML ise her zaman taze kalmalı | 2026-12-05 |

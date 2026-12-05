@@ -47,6 +47,19 @@ Stack: **Remotion + React Three Fiber + Three.js**, ses tamamen sentetik (binaur
     - `.github/workflows/publish.yml` — 10 dakikalık cron (varsayılan dry-run).
     - Stüdyoda **📦 Meta → 🗓️ Planlı Paylaşım** kartı (tarih/saat/kadans/adet/platform/public URL).
 
+14. **PWA / kurulabilir uygulama** (`template/public/manifest.webmanifest`, `sw.js`, `icons/`):
+    - Manifest: `/3asmr/manifest.webmanifest` · SW: `/3asmr/sw.js` · ikonlar `/icons/*`
+    - HTML/JS **network-first**, `scans/*` **cache-first** (immutable), ikonlar cache-first + arka plan tazeleme.
+    - `build-standalone.mjs` `<head>`ine manifest + apple-touch-icon + tema; gövdeye SW kaydı ve
+      "📲 Ana ekrana ekle" ipucu (beforeinstallprompt) eklendi.
+    - `build-pages.mjs` manifest/sw/icons/fonts kopyalar; `_headers` MIME + cache kuralları.
+    - Doğrulama: yerel sunucuda `manifest 200/1380B`, `sw 200/3184B`, `icon-192 200/19253B`, `node --check sw.js` ✅.
+15. **Android APK hattı** (`template/scripts/make-apk.sh` + `.github/workflows/android-apk.yml`):
+    Java WebView kabuğu (tam ekran, WebGL, `file:///android_asset/index.html`), aapt2 → javac → d8 →
+    zipalign → apksigner. `REMOTE=1` ile küçük kabuk. **Sandbox'ta Android SDK/JDK yok → APK
+    GitHub Actions'ta derlenir** (workflow_dispatch veya `v*` tag). Kalıcı imza: `ANDROID_KEYSTORE_BASE64`.
+    ⚠️ Script burada hiç derlenmedi (SDK yok), CI'da ilk çalıştırmada doğrulanmalı.
+
 ## 3. Bilinen tuzaklar (tekrar denemeyin)
 
 - `npx tsc` node_modules yokken çalışmaz → önce `npm ci`.
@@ -63,16 +76,16 @@ Stack: **Remotion + React Three Fiber + Three.js**, ses tamamen sentetik (binaur
 
 ## 4. Sıradaki iş (öncelik sırası)
 
-1. **PWA: `manifest.webmanifest` + service worker** → "Ana ekrana ekle", çevrimdışı açılış.
-   - `apple-touch-icon` (180×180), `theme_color`, `display: standalone`, 192/512 ikon.
-   - Service worker `scans/` için cache-first, HTML için stale-while-revalidate.
-   - Tahmini süre ~30 dk. **Onay bekliyor.**
-2. **F-Droid / APK kararı** — *ertelendi*. Gerekçe: `docs/KARARLAR.md` #7. Kısa: 57 MB stüdyo için
-   APK indirme pratik değil; F-Droid gerçek yerel uygulama + Gradle + saf FOSS bağımlılık + 3 ay
-   geçmiş ister. Gerekirse kendi imzalı APK'yı GitHub Releases'e koymak daha mantıklı.
+1. **APK'yı CI'da bir kez derle** → Actions → *Build signed APK* → Run workflow.
+   Script burada denenemedi (SDK yok). Hata çıkarsa düzeltilecek tek yer: `template/scripts/make-apk.sh`.
+   Not: CI, `dist-pages/` içine `.gitignore`'a takılmadan erişmeli — build adımı onu kendisi üretiyor.
+2. **Kalıcı Android imza anahtarı** → `ANDROID_KEYSTORE_BASE64` secret'ı (yoksa her APK farklı imzalanır,
+   güncellemede kullanıcı yeniden kurmak zorunda kalır).
 3. **Gerçek sosyal yükleme** — kullanıcıdan API anahtarları gerekli:
    `YOUTUBE_CLIENT_ID/SECRET/REFRESH_TOKEN`, `IG_USER_ID`, `IG_ACCESS_TOKEN`, `PUBLIC_VIDEO_BASE`.
    IG için Professional hesap + Facebook Sayfası + Meta app review; videolar public HTTPS adreste olmalı.
+4. **F-Droid** — kendi imzalı APK hazır olduktan sonra istenirse: `fdroiddata` MR + `LICENSE` + metadata
+   (`fastlane/metadata/android/...`) + tag'li sürümler. Ana depo şartları `docs/KARARLAR.md` #7'de.
 
 ---
 
