@@ -76,3 +76,17 @@ npm run publish -- --plan out/publish-plan.json             # gerçek yükleme
   paylaşımdan ~15 dk önce açar, `FINISHED` olunca `media_publish` çağırır.
   Professional (Business/Creator) hesap + Facebook Sayfası + `instagram_business_content_publish` izni şart.
   24 saatlik kayan pencerede ~50 gönderi sınırı var.
+
+## 🧠 Hafıza / devir (yeni sohbet veya başka AI)
+
+Bu depo **kendi hafızasını taşır**. Yeni bir sohbette / başka bir asistanla tek cümle yeter:
+
+> *"AGENTS.md ve docs/DURUM.md oku, devam et."*
+
+| Dosya | İçerik |
+| --- | --- |
+| `AGENTS.md` | Zorunlu çalışma kuralları (sesli cevap, plansız iş yok, takılınca söyle) |
+| `docs/DURUM.md` | Canlı durum: biten işler, tuzaklar, sıradaki adım |
+| `docs/KARARLAR.md` | Kararlar + gerekçeleri (reddedilen yollar) |
+
+Notion aynası (depo erişilemezse): https://app.notion.com/p/RainbowASMR001-Proje-Durumu-42db6cc8b0d781a1bcadf2f7217fbc45
