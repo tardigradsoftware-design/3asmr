@@ -1,7 +1,7 @@
 # DURUM — proje hafızası (canlı dosya)
 
 > **Bu dosya her çalışma turunun sonunda güncellenir.** Yeni bir asistan/sohbet buradan devam eder.
-> Son güncelleme: **2026-12-05** (UTC) · Branch: `arena/0e613c3d-3asmr` · Base: `main @ 719442b`
+> Son güncelleme: **2026-12-05** (UTC) · Branch: `arena/c22c5214-3asmr` · Base: `main @ 868d34b`
 
 ---
 
@@ -106,6 +106,10 @@ Stack: **Remotion + React Three Fiber + Three.js**, ses tamamen sentetik (binaur
 20. **APK 1.0.5 (yayında)** — PR #21, gerçek kesiti içeren web derlemesini APK'ya gömüyor.
     https://github.com/tardigradsoftware-design/3asmr/releases/tag/v1.0.5 · Build signed APK ✅ ·
     imza aynı → 1.0.4'ün üzerine kurulabilir.
+    **Doğrulandı (2026-12-05):** release asset `RainbowASMR001-1.0.5.apk` mevcut · badging:
+    `versionCode=6`, `versionName=1.0.5`, `targetSdkVersion='34'` (sayısal ✓), `sdkVersion='24'`,
+    paket `dev.tardigrad.rainbowasmr001` · yalnızca Node-20 / setup-java-v4 deprecation uyarıları
+    (CI hijyeni, APK'yı etkilemez).
 
 ## 3. Bilinen tuzaklar (tekrar denemeyin)
 
