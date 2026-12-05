@@ -88,6 +88,18 @@ Stack: **Remotion + React Three Fiber + Three.js**, ses tamamen sentetik (binaur
     - **Kurulum notu:** 1.0.0/1.0.1 geçici anahtarla imzalandı → telefondaki eski sürüm **kaldırılıp**
       1.0.3 kurulmalı. 1.0.3'ten sonrası aynı anahtarla imzalanacağı için güncelleme çalışır.
 
+18. **GERÇEK kesit (2026-12-05, PR #20/#21)** — boyalı elips kaldırıldı.
+    - `src/scene/scanVolume.ts`: taramanın üçgenlerini z boyunca ışınlayıp **katı hacim** çıkarır
+      (2D kovalar + **sarım kuralı**). Çift/tek kuralı taramalarda bozuk dolgu üretiyordu.
+      Küçük delikler ≥3 dolu komşudan onarılır; `fill` %49–54.
+    - Kesit dokusu **silüet uzaklık alanından**: koyu kabuk → kabuk → albedo (turunçgil) → iç →
+      çekirdek; turunçgilde dilim çizgileri, kivide çekirdek halkası, narda zarlar.
+    - `src/scene/sliceCap.ts`: dilim başına önbellekli `DataTexture` (scrub'da ek maliyet yok).
+    - Önizleme: `docs/preview/kesit-onizleme.png` · üretici: `scripts/preview-slices.mjs`.
+    - **APK 1.0.5** (versionCode 6): https://github.com/tardigradsoftware-design/3asmr/releases/tag/v1.0.5
+    - Kalan (opsiyonel iyileştirme): dış yüzey pürüzsüzleştirme (taramaların yüzeyi pürüzlü),
+      ve istenirse gerçek fotoğraf kesit dokusu.
+
 ## 3. Bilinen tuzaklar (tekrar denemeyin)
 
 - `npx tsc` node_modules yokken çalışmaz → önce `npm ci`.
@@ -99,6 +111,12 @@ Stack: **Remotion + React Three Fiber + Three.js**, ses tamamen sentetik (binaur
   (2026-12-04'te bu yüzden ~1 saat boşa harcandı).
 - Instagram Graph API'de `publish_at` **yok**; container 24 saatte `EXPIRED` → günler önceden hazırlama fikri çalışmaz.
 - MediaRecorder = VFR/takılma → yalnızca fallback.
+- Tarama normalleri **tutarsız** ve yüzeyler açık → çift/tek (parity) ışın kuralı yanlış dolgu üretir;
+  yön bağımsız **sarım** kuralı kullan (0→≠0 giriş, ≠0→0 çıkış).
+- JS'te negatif sayının `% 1`'i negatiftir → açı tabanlı dilim/zar hesaplarında `((v % 1) + 1) % 1`.
+- `DataTexture` satır 0 = hacmin alt yüzü; `flipY` sadece `<img>` kaynaklarında etkilidir.
+- `esbuild` bundle'ında isimler minify olur: "bundle'da yok" diye teşhis etmek yanıltıcı
+  (`sliceToRGBA` yerine `SQRT2`/`1e6` gibi sabitleri ara).
 - **GitHub Actions log'ları Azure blob'da**; bu sandbox okuyamıyor (`EOF`). Çözüm: workflow hata anında
   son 60 satırı `::error` annotation olarak basıyor → `gh api .../check-runs/<job>/annotations`.
 - Bu ortamın token'ı **Actions secret yazamıyor** (`403 Resource not accessible by integration`) →
