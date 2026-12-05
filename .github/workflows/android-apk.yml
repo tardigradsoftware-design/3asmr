@@ -38,11 +38,20 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - uses: android-actions/setup-android@v3
-
-      - name: Install build-tools + platform
+      # Ubuntu runner'ında Android SDK hazır gelir (/usr/local/lib/android/sdk).
+      # setup-android@v3 indirme adımı bu repoda hata verdiği için kullanmıyoruz.
+      - name: Check Android SDK
         run: |
-          sdkmanager --install "build-tools;34.0.0" "platforms;android-34"
+          export ANDROID_HOME="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          export ANDROID_SDK_ROOT="$ANDROID_HOME"
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> "$GITHUB_ENV"
+          ls "$ANDROID_HOME" || true
+          if [ -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]; then
+            yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "build-tools;34.0.0" "platforms;android-34" >/dev/null 2>&1 || true
+          fi
+          ls "$ANDROID_HOME/build-tools" && ls "$ANDROID_HOME/platforms"
 
       - name: Install deps + build web assets
         working-directory: template
