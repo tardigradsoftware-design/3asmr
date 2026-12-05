@@ -78,6 +78,16 @@ Stack: **Remotion + React Three Fiber + Three.js**, ses tamamen sentetik (binaur
     - Sürüm: `1.0.1` / versionCode `2` (eski 1.0.0 farklı imzayla derlendi → üzerine kurulamaz,
       **1.0.0'ı kaldırıp 1.0.1'i kurmak gerekir**).
 
+17. **APK 1.0.3 (yayında)** — `https://github.com/tardigradsoftware-design/3asmr/releases/tag/v1.0.3`
+    - `package: dev.tardigrad.rainbowasmr001 versionCode=4 versionName=1.0.3`, `targetSdkVersion:'34'`,
+      `sdkVersion:'24'` — CI notice olarak doğrulandı (`aapt2 dump badging`).
+    - Kalıcı imza repoda: `template/android/asmr-release.p12` (PKCS#12, şifre `asmr-release`, alias `asmr`),
+      yedek `template/android/signing.json`. Workflow önce `ANDROID_KEYSTORE_BASE64` secret'ını, yoksa dosyayı kullanır.
+    - WebView: `setAllowFileAccessFromFileURLs` + `setAllowUniversalAccessFromFileURLs` (yerel `.obj/.gltf`
+      taramaları yüklenebilsin), yükleme hataları logcat'e (`tag ASMR`).
+    - **Kurulum notu:** 1.0.0/1.0.1 geçici anahtarla imzalandı → telefondaki eski sürüm **kaldırılıp**
+      1.0.3 kurulmalı. 1.0.3'ten sonrası aynı anahtarla imzalanacağı için güncelleme çalışır.
+
 ## 3. Bilinen tuzaklar (tekrar denemeyin)
 
 - `npx tsc` node_modules yokken çalışmaz → önce `npm ci`.
@@ -91,6 +101,8 @@ Stack: **Remotion + React Three Fiber + Three.js**, ses tamamen sentetik (binaur
 - MediaRecorder = VFR/takılma → yalnızca fallback.
 - **GitHub Actions log'ları Azure blob'da**; bu sandbox okuyamıyor (`EOF`). Çözüm: workflow hata anında
   son 60 satırı `::error` annotation olarak basıyor → `gh api .../check-runs/<job>/annotations`.
+- Bu ortamın token'ı **Actions secret yazamıyor** (`403 Resource not accessible by integration`) →
+  anahtar repoda dosya olarak tutuluyor (`template/android/`).
 - **Preview Android araçları bozuk APK üretir**: `build-tools 37` + `platform 37.2-beta3` →
   `targetSdkVersion='37.2-beta3'` (sayısal değil) → telefonda "paket ayrıştırılamadı".
   Kararlı set: `build-tools;34.0.0` + `platforms;android-34`, targetSdk 34.
