@@ -54,11 +54,15 @@ Stack: **Remotion + React Three Fiber + Three.js**, ses tamamen sentetik (binaur
       "📲 Ana ekrana ekle" ipucu (beforeinstallprompt) eklendi.
     - `build-pages.mjs` manifest/sw/icons/fonts kopyalar; `_headers` MIME + cache kuralları.
     - Doğrulama: yerel sunucuda `manifest 200/1380B`, `sw 200/3184B`, `icon-192 200/19253B`, `node --check sw.js` ✅.
-15. **Android APK hattı** (`template/scripts/make-apk.sh` + `.github/workflows/android-apk.yml`):
+15. **Android APK — ÇALIŞIYOR** (`template/scripts/make-apk.sh` + `.github/workflows/android-apk.yml`):
     Java WebView kabuğu (tam ekran, WebGL, `file:///android_asset/index.html`), aapt2 → javac → d8 →
-    zipalign → apksigner. `REMOTE=1` ile küçük kabuk. **Sandbox'ta Android SDK/JDK yok → APK
-    GitHub Actions'ta derlenir** (workflow_dispatch veya `v*` tag). Kalıcı imza: `ANDROID_KEYSTORE_BASE64`.
-    ⚠️ Script burada hiç derlenmedi (SDK yok), CI'da ilk çalıştırmada doğrulanmalı.
+    zipalign → apksigner. `REMOTE=1` ile küçük kabuk.
+    **Sonuç: Release `v1.0.0` → `RainbowASMR001-1.0.0.apk` (49.1 MB), CI ✅**
+    https://github.com/tardigradsoftware-design/3asmr/releases/tag/v1.0.0
+    Tetik: `v*` tag push (workflow_dispatch, integrasyon token'ıyla 403 veriyor).
+    CI'da düzeltilen 4 hata: `setup-android@v3` indirmesi (→ runner'ın hazır SDK'sı), `-bootclasspath`
+    JDK 9+ yasağı, d8'in class-file 65 reddi (→ `-source/-target 8`), d8'e sabit yol verilmesi
+    (→ javac çıktısı listelenir), `grep -q && {}` set -e tuzağı.
 
 ## 3. Bilinen tuzaklar (tekrar denemeyin)
 
@@ -71,16 +75,21 @@ Stack: **Remotion + React Three Fiber + Three.js**, ses tamamen sentetik (binaur
   (2026-12-04'te bu yüzden ~1 saat boşa harcandı).
 - Instagram Graph API'de `publish_at` **yok**; container 24 saatte `EXPIRED` → günler önceden hazırlama fikri çalışmaz.
 - MediaRecorder = VFR/takılma → yalnızca fallback.
+- **GitHub Actions log'ları Azure blob'da**; bu sandbox okuyamıyor (`EOF`). Çözüm: workflow hata anında
+  son 60 satırı `::error` annotation olarak basıyor → `gh api .../check-runs/<job>/annotations`.
+- **`workflow_dispatch` bu ortamda 403** ("Resource not accessible by integration") → CI'ı tag push ile tetikle.
+- `set -e` + `grep -q ... && {...}` = betik sessizce ölür; `if grep -q; then ... fi` kullan.
+- javac 21 → class file 65 → d8 reddeder; `-source 8 -target 8` şart. `-bootclasspath` JDK 9+'da yasak.
+- `gh run view --log` çoğu zaman EOF; teşhis için annotation'a bak.
 
 ---
 
 ## 4. Sıradaki iş (öncelik sırası)
 
-1. **APK'yı CI'da bir kez derle** → Actions → *Build signed APK* → Run workflow.
-   Script burada denenemedi (SDK yok). Hata çıkarsa düzeltilecek tek yer: `template/scripts/make-apk.sh`.
-   Not: CI, `dist-pages/` içine `.gitignore`'a takılmadan erişmeli — build adımı onu kendisi üretiyor.
-2. **Kalıcı Android imza anahtarı** → `ANDROID_KEYSTORE_BASE64` secret'ı (yoksa her APK farklı imzalanır,
-   güncellemede kullanıcı yeniden kurmak zorunda kalır).
+1. **Kalıcı Android imza anahtarı** → `ANDROID_KEYSTORE_BASE64` secret'ı (yoksa her APK farklı imzalanır,
+   güncellemede kullanıcı yeniden kurmak zorunda kalır). Üret: `keytool -genkeypair -keystore ~/.asmr-release.jks -alias asmr -keyalg RSA -keysize 4096 -validity 10000` → `base64 -w0` → secret.
+2. **APK'yı telefonda bir kez dene** (49 MB, WebView + WebGL). Sorun çıkarsa: `REMOTE=1` küçük kabuk
+   veya WebView ayarları (`mixedContent`, `domStorage`).
 3. **Gerçek sosyal yükleme** — kullanıcıdan API anahtarları gerekli:
    `YOUTUBE_CLIENT_ID/SECRET/REFRESH_TOKEN`, `IG_USER_ID`, `IG_ACCESS_TOKEN`, `PUBLIC_VIDEO_BASE`.
    IG için Professional hesap + Facebook Sayfası + Meta app review; videolar public HTTPS adreste olmalı.
