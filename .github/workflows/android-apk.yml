@@ -110,8 +110,8 @@ jobs:
         working-directory: template
         env:
           REMOTE: ${{ github.event.inputs.remote_assets == 'true' && '1' || '0' }}
-          VERSION_NAME: "1.0.2"
-          VERSION_CODE: "3"
+          VERSION_NAME: "1.0.3"
+          VERSION_CODE: "4"
           TARGET_SDK: "34"
           OPENSSL_CONF: /dev/null
           KEYSTORE: ${{ github.workspace }}/.asmr-release.p12
@@ -156,7 +156,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="v1.0.2"
-          NOTES="RainbowASMR001 1.0.2 — Android APK (targetSdk 34, çevrimdışı, kalıcı imza). Kurulum: eski sürümü kaldır, bu dosyayı aç, 'bilinmeyen kaynaklara izin ver'."
-          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "RainbowASMR001 1.0.2" --notes "$NOTES" || true
+          TAG="v1.0.3"
+          NOTES="RainbowASMR001 1.0.3 — Android APK (targetSdk 34, çevrimdışı, kalıcı imza). Kurulum: eski sürümü kaldır, bu dosyayı aç, 'bilinmeyen kaynaklara izin ver'."
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "RainbowASMR001 1.0.3" --notes "$NOTES" || true
           gh release upload "$TAG" release/*.apk --clobber

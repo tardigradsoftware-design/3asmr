@@ -153,10 +153,26 @@ public class MainActivity extends Activity {
         s.setLoadWithOverviewMode(true);
         s.setUseWideViewPort(true);
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        // file:// üzerinden WebGL + yerel .obj/.gltf yüklemek için gerekli (API 16+ şart).
+        s.setAllowFileAccessFromFileURLs(true);
+        s.setAllowUniversalAccessFromFileURLs(true);
+        s.setBlockNetworkImage(false);
         // WebGL'i yazılımsal kapatma; donanım hızlandırma manifest'te açık.
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
 
-        web.setWebViewClient(new WebViewClient());
+        // Hata ayıklama: yüklenemeyen istekleri logcat'e yaz (sorun teşhisi için).
+        web.setWebViewClient(new WebViewClient() {
+            @Override
+            public void onReceivedError(WebView view, int code, String description, String failingUrl) {
+                android.util.Log.e("ASMR", "Yükleme hatası " + code + ": " + description + " @ " + failingUrl);
+            }
+
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, String url) {
+                // Uygulama içinde kal: dış siteye çıkmak yerine kendi kabuğumuzda aç.
+                return !url.startsWith("file://");
+            }
+        });
         web.setWebChromeClient(new WebChromeClient() {
             @Override
             public void onPermissionRequest(final PermissionRequest request) {
@@ -166,6 +182,8 @@ public class MainActivity extends Activity {
 
         setContentView(web);
         hideSystemUi();
+        // file:// + allowFileAccessFromFileURLs → WebGL dokuları/taramalar yerelden yüklenebilir.
+        // (file:///android_asset/ dosyaları Android'in WebView'ında güvenilir kabul edilir.)
         web.loadUrl("file:///android_asset/index.html");
     }
 
