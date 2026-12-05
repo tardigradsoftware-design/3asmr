@@ -1,7 +1,7 @@
 # DURUM — proje hafızası (canlı dosya)
 
 > **Bu dosya her çalışma turunun sonunda güncellenir.** Yeni bir asistan/sohbet buradan devam eder.
-> Son güncelleme: **2026-12-05** (UTC) · Branch: `arena/7e4b2685-3asmr` · Base: `main @ 3075dcd`
+> Son güncelleme: **2026-12-05** (UTC) · Branch: `arena/0e613c3d-3asmr` · Base: `main @ 719442b`
 
 ---
 
@@ -88,6 +88,25 @@ Stack: **Remotion + React Three Fiber + Three.js**, ses tamamen sentetik (binaur
     - **Kurulum notu:** 1.0.0/1.0.1 geçici anahtarla imzalandı → telefondaki eski sürüm **kaldırılıp**
       1.0.3 kurulmalı. 1.0.3'ten sonrası aynı anahtarla imzalanacağı için güncelleme çalışır.
 
+18. **APK 1.0.4 — gerçek 3D taramalar artık APK'da yükleniyor** (PR #19):
+    - Kök neden: WebView `file://` altında `.obj/.gltf/.hdr` + doku isteklerini engelliyordu →
+      `loadRealFoodScan()` sessizce `null` dönüyor, kod prosedürel yedek meyveye düşüyordu.
+    - Düzeltme: kabuk varlıkları gerçek bir **https origin**'den sunuyor —
+      `https://appassets.androidplatform.net/` (`shouldInterceptRequest` + `getAssets()`,
+      doğru MIME + `Access-Control-Allow-Origin: *`). `MainActivity` ayrı dosyaya taşındı
+      (`template/android/MainActivity.java`). Sürüm 1.0.4 / versionCode 5.
+    - https://github.com/tardigradsoftware-design/3asmr/releases/tag/v1.0.4 · CI ✅
+19. **Gerçek kesit — boyalı elips kaldırıldı** (PR #20):
+    - `src/scene/scanVolume.ts`: tarama üçgenleri z ekseni boyunca ışınlanıp **katı hacim** çıkarır
+      (tarama normalleri tutarsız → sarım/winding kuralı; ≥3 dolu komşu delik onarımı).
+    - `src/scene/sliceCap.ts`: dilim başına önbellekli `DataTexture`; silüet uzaklık alanından
+      kabuk → albedo → iç doku → çekirdek; sulu meyvelerde clearcoat.
+    - Hacim yüklemede tek sefer ~60 ms. Doğrulama: `tsc` temiz · hacim doluluğu %49–54 ·
+      kesit kapsaması %72–79 · `docs/preview/kesit-onizleme.png` (limon, kivi, elma, nar).
+20. **APK 1.0.5 (yayında)** — PR #21, gerçek kesiti içeren web derlemesini APK'ya gömüyor.
+    https://github.com/tardigradsoftware-design/3asmr/releases/tag/v1.0.5 · Build signed APK ✅ ·
+    imza aynı → 1.0.4'ün üzerine kurulabilir.
+
 ## 3. Bilinen tuzaklar (tekrar denemeyin)
 
 - `npx tsc` node_modules yokken çalışmaz → önce `npm ci`.
@@ -120,8 +139,10 @@ Stack: **Remotion + React Three Fiber + Three.js**, ses tamamen sentetik (binaur
 
 1. **Kalıcı Android imza anahtarı** → `ANDROID_KEYSTORE_BASE64` secret'ı (yoksa her APK farklı imzalanır,
    güncellemede kullanıcı yeniden kurmak zorunda kalır). Üret: `keytool -genkeypair -keystore ~/.asmr-release.jks -alias asmr -keyalg RSA -keysize 4096 -validity 10000` → `base64 -w0` → secret.
-2. **APK'yı telefonda bir kez dene** (49 MB, WebView + WebGL). Sorun çıkarsa: `REMOTE=1` küçük kabuk
-   veya WebView ayarları (`mixedContent`, `domStorage`).
+2. **APK'yı telefonda bir kez dene** → güncel sürüm: **1.0.5** (gerçek taramalar + gerçek kesit).
+   1.0.4'ten (veya aynı imzalı herhangi bir sürümden) üzerine kurulabilir; daha eskisi (1.0.0/1.0.1)
+   önce kaldırılmalı. Sorun çıkarsa: `REMOTE=1` küçük kabuk veya WebView ayarları (`mixedContent`,
+   `domStorage`).
 3. **Gerçek sosyal yükleme** — kullanıcıdan API anahtarları gerekli:
    `YOUTUBE_CLIENT_ID/SECRET/REFRESH_TOKEN`, `IG_USER_ID`, `IG_ACCESS_TOKEN`, `PUBLIC_VIDEO_BASE`.
    IG için Professional hesap + Facebook Sayfası + Meta app review; videolar public HTTPS adreste olmalı.
@@ -153,4 +174,5 @@ npm run build:pages                   # yayın klasörü
 node -e "const s=require('fs').readFileSync('public/index.html','utf8');console.log(s.length)"
 ```
 
-Son doğrulama: `tsc` ✅ · `build:html` ✅ (1125.5 KB) · `build:pages` ✅ (57 MB) · deploy **success**.
+Son doğrulama: `tsc` ✅ · `build:html` ✅ (1125.5 KB) · `build:pages` ✅ (58 MB, gerçek kesit PR #20) ·
+deploy **success** · APK **1.0.5** CI **success**.
