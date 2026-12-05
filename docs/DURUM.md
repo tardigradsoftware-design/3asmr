@@ -72,8 +72,9 @@ Stack: **Remotion + React Three Fiber + Three.js**, ses tamamen sentetik (binaur
     - Script artık derleme sonunda **kendini doğruluyor**: `aapt2 dump badging` (paket adı + sayısal
       targetSdk), `classes.dex` / `assets/index.html` / `AndroidManifest.xml` var mı, `apksigner verify`.
       Çıktı: `release/badging-<sürüm>.txt`.
-    - İmza: `scripts/make-keystore.sh` (keytool yoksa **openssl + PKCS#12**, `-legacy`/3DES şeması).
-      `apksigner` artık `--ks-type` alıyor (JKS/PKCS12), `--v1-signing-enabled`.
+    - İmza: **kalıcı anahtar repoda** (`template/android/asmr-release.p12`, yedek `signing.json`,
+      şifre `asmr-release`, alias `asmr`). `scripts/make-keystore.sh` yeni anahtar üretir;
+      `apksigner --ks-type` (JKS/PKCS12), v1+v2 imza. Secret yetkisi olmadığı için secret yerine repo dosyası kullanılıyor.
     - Sürüm: `1.0.1` / versionCode `2` (eski 1.0.0 farklı imzayla derlendi → üzerine kurulamaz,
       **1.0.0'ı kaldırıp 1.0.1'i kurmak gerekir**).
 
