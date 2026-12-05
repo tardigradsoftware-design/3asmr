@@ -118,8 +118,9 @@ cd template
 REMOTE=1 ./scripts/make-apk.sh   # küçük kabuk (~1 MB, varlıklar siteden)
 ```
 
-- **İmza anahtarı (bir kez):** `./scripts/make-keystore.sh` → `base64 -w0 <dosya>` →
-  GitHub → Settings → Secrets → `ANDROID_KEYSTORE_BASE64`. Aynı anahtar olmadan yeni sürüm
+- **İmza anahtarı:** kalıcı PKCS#12 anahtarı repoda `template/android/asmr-release.p12`
+  (yedek: `template/android/signing.json`). Yeni anahtar üretmek için `./scripts/make-keystore.sh`.
+  GitHub secret `ANDROID_KEYSTORE_BASE64` varsa o tercih edilir. Aynı anahtar olmadan yeni sürüm
   kurulamaz; Android imzası değişen APK'yı **"paket ayrıştırılamadı"** diyerek reddeder.
 - Yerelde Android SDK + JDK 17 gerekir.
 - CI, **kararlı araç setini** sabitler: `build-tools;34.0.0` + `platforms;android-34`, `targetSdk 34`.

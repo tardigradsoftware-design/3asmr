@@ -90,25 +90,31 @@ jobs:
           npm ci --no-audit --no-fund
           npm run build:pages
 
-      - name: Restore signing keystore (varsa)
+      - name: Restore signing keystore
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         run: |
+          # 1) tercih: repo secret'ı  2) yedek: template/android/signing.json
           if [ -n "$KEYSTORE_B64" ]; then
-            echo "$KEYSTORE_B64" | base64 -d > "$HOME/.asmr-release.jks"
-            echo "✅ Kalıcı imza anahtarı geri yüklendi"
+            echo "$KEYSTORE_B64" | base64 -d > "$GITHUB_WORKSPACE/.asmr-release.p12"
+            echo "✅ İmza anahtarı secret'tan geri yüklendi"
+          elif [ -f template/android/signing.json ]; then
+            node -e "process.stdout.write(JSON.parse(require('fs').readFileSync('template/android/signing.json','utf8')).keystore_base64)" \
+              | base64 -d > "$GITHUB_WORKSPACE/.asmr-release.p12"
+            echo "✅ İmza anahtarı template/android/signing.json'dan geri yüklendi (yedek yol)"
           else
-            echo "⚠️ ANDROID_KEYSTORE_BASE64 yok → geçici anahtar üretilecek (güncellemelerde yeniden kurulum gerekir)"
+            echo "::warning title=imza::Kalıcı anahtar yok — geçici anahtar üretilecek, güncellemelerde yeniden kurulum gerekir"
           fi
 
       - name: Build APK
         working-directory: template
         env:
           REMOTE: ${{ github.event.inputs.remote_assets == 'true' && '1' || '0' }}
-          VERSION_NAME: "1.0.1"
-          VERSION_CODE: "2"
+          VERSION_NAME: "1.0.2"
+          VERSION_CODE: "3"
           TARGET_SDK: "34"
           OPENSSL_CONF: /dev/null
+          KEYSTORE: ${{ github.workspace }}/.asmr-release.p12
         run: |
           chmod +x scripts/make-apk.sh
           set -o pipefail
@@ -150,7 +156,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="v1.0.1"
-          NOTES="RainbowASMR001 stüdyosu — Android APK (1.0.1). İçerik gömülü, çevrimdışı çalışır. Kur: dosyayı indir, 'bilinmeyen kaynaklara izin ver' seçeneğiyle yükle."
-          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "RainbowASMR001 1.0.1" --notes "$NOTES" || true
+          TAG="v1.0.2"
+          NOTES="RainbowASMR001 1.0.2 — Android APK (targetSdk 34, çevrimdışı, kalıcı imza). Kurulum: eski sürümü kaldır, bu dosyayı aç, 'bilinmeyen kaynaklara izin ver'."
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "RainbowASMR001 1.0.2" --notes "$NOTES" || true
           gh release upload "$TAG" release/*.apk --clobber

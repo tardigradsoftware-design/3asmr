@@ -26,7 +26,9 @@ VERSION_NAME="${VERSION_NAME:-1.0.1}"
 VERSION_CODE="${VERSION_CODE:-2}"
 APP_NAME="RainbowASMR001"
 REMOTE="${REMOTE:-0}"
-KEYSTORE="${KEYSTORE:-$HOME/.asmr-release.jks}"
+# İmza anahtarı önceliği: KEYSTORE env → repo içindeki kalıcı PKCS#12 → $HOME varsayılanı
+DEFAULT_KS="$ROOT/android/asmr-release.p12"
+KEYSTORE="${KEYSTORE:-$( [ -f "$DEFAULT_KS" ] && echo "$DEFAULT_KS" || echo "$HOME/.asmr-release.jks" )}"
 KS_PASS="${KS_PASS:-asmr-release}"
 KEY_ALIAS="${KEY_ALIAS:-asmr}"
 
@@ -231,6 +233,7 @@ fi
 
 echo "→ zipalign + apksigner"
 KS_TYPE="jks"
+case "$KEYSTORE" in *.p12|*.pfx|*.pkcs12) KS_TYPE="pkcs12" ;; esac
 if [ ! -f "$KEYSTORE" ]; then
   if command -v keytool >/dev/null 2>&1; then
     keytool -genkeypair -v -keystore "$KEYSTORE" -alias "$KEY_ALIAS" \
