@@ -190,14 +190,20 @@ mkdir -p "$WORK/gen"
 echo "→ javac"
 mkdir -p "$WORK/classes"
 # NOT: JDK 9+ ile -bootclasspath YASAK (exit 2). Sadece classpath olarak android.jar veriyoruz;
-# d8 zaten min-api 24 için bytecode'u yeniden yazıyor.
-# Java 8 bytecode hedefle: d8'in desteklediği sürüm bu; lambda'ları d8 desugar eder.
-javac -source 8 -target 8 -Xlint:-options -classpath "$PLATFORM/android.jar" \
-  -d "$WORK/classes" $(find "$WORK/src" "$WORK/gen" -name '*.java')
+# d8 zaten min-api 24 için bytecode'u yeniden yazıyor. Java 8 bytecode hedefle (d8'in sürümü).
+SRCS="$(find "$WORK/src" "$WORK/gen" -name '*.java' 2>/dev/null)"
+echo "   kaynaklar: $(echo "$SRCS" | tr '\n' ' ')"
+javac -encoding UTF-8 -source 8 -target 8 -Xlint:-options \
+  -classpath "$PLATFORM/android.jar" -d "$WORK/classes" $SRCS
+CLASSES="$(find "$WORK/classes" -type f -name '*.class' 2>/dev/null)"
+if [ -z "$CLASSES" ]; then
+  echo "❌ javac hiç .class üretmedi — içerik:"; find "$WORK" -maxdepth 4 -type f | head -40; exit 1
+fi
+echo "   üretilen sınıflar: $(echo "$CLASSES" | tr '\n' ' ')"
 
 echo "→ d8"
 "$BT/d8" --release --min-api 24 --lib "$PLATFORM/android.jar" --output "$WORK/bin" \
-  "$WORK/classes/$PKG/MainActivity.class" 2>&1 | tee "$WORK/d8.log"
+  $CLASSES 2>&1 | tee "$WORK/d8.log"
 # DİKKAT: `grep ... && { ... }` set -e altında grep başarısız olunca betiği öldürür.
 if grep -qi "error" "$WORK/d8.log"; then
   echo "❌ d8 hata verdi:"; cat "$WORK/d8.log"; exit 1
